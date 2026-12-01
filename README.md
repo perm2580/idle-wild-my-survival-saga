@@ -98,18 +98,132 @@ docker run -d -p 2543:2543 \
 ```
 启动后访问 http://localhost:2543
 
-### 存档目录（免登录多档位）
+### 存档目录映射（免登录 5 档位 + 自动存档）
 
-- 容器内固定路径 `/save`，通过卷映射到宿主机 `./SAVE`。
-- 5 个手动档位对应 `./SAVE/1` ~ `./SAVE/5`，自动存档在隐藏的 `./SAVE/auto`。
-- 备份存档 = 直接复制整个 `./SAVE` 目录。
-- 首次启动前建议先建目录，避免 Docker 以 root 创建后普通用户不可写：
+#### 核心机制
 
-```bash
-mkdir -p SAVE/1 SAVE/2 SAVE/3 SAVE/4 SAVE/5 SAVE/auto
+游戏存档通过 **Docker 卷映射** 持久化到宿主机，容器重建不会丢失进度。
+
+```
+浏览器 ──静态资源──> Node 服务 (server.mjs, 端口 2543)
+       └─/api/saves──> 容器内 /save/{1..5,auto}/save.json + meta.json
+                        │
+                        └─ docker compose volume 映射
+                           宿主机 ./SAVE/{1..5,auto}/
 ```
 
-> ⚠️ **安全提示**：存档接口没有任何鉴权（免登录设计），任何能访问该页面的人都可以读取、覆盖、删除这 5 个档位。若要暴露到公网，请在反向代理层自行添加访问认证。
+#### Compose 完整示例
+
+仓库根目录 [docker-compose.yml](docker-compose.yml)：
+
+```yaml
+name: idle-wild-my-survival-saga
+services:
+  iwms:
+    image: temp2580/iwms:latest        # 或 20261201.1 固定版本，避免意外升级
+    container_name: 2543-IWMS
+    restart: always
+    stop_grace_period: 30s
+    ports:
+      - "2543:2543"                    # 游戏网页访问端口
+    volumes:
+      - ./SAVE:/save                   # ← 存档目录映射（唯一必须项）
+    environment:
+      - SAVE_ROOT=/save
+      - PORT=2543
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2543/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+```
+
+#### 目录结构
+
+存档文件按「档位号/自动档」分目录存放，**整个 `./SAVE` 目录就是全部玩家数据**：
+
+```
+宿主机 ./SAVE/
+├── 1/
+│   ├── save.json           # 加密存档 payload（AES 密文）
+│   └── meta.json           # 元信息：{ savedAt, days, level, version }
+├── 2/save.json  meta.json
+├── 3/save.json  meta.json
+├── 4/save.json  meta.json
+├── 5/save.json  meta.json
+└── auto/
+    ├── save.json           # 自动存档（独立隐藏档，不污染 5 个手动位）
+    └── meta.json
+```
+
+- **5 个手动档位**：玩家在右侧「更多 → 存档」抽屉里主动保存/读取/删除
+- **auto 档**：每 1.5 秒防抖写入，刷新页面默认从 auto 恢复最新进度
+
+#### 首次启动
+
+```bash
+# 1. 建存档目录（推荐，避免 Docker 以 root 创建后普通用户不可写）
+mkdir -p SAVE/{1,2,3,4,5,auto}
+chmod -R 777 SAVE/        # 或给容器指定 user，二选一
+
+# 2. 启动
+docker compose up -d
+
+# 3. 确认容器健康 + 存档目录已就绪
+docker compose ps
+docker compose logs --tail=20
+ls -la SAVE/auto/          # 玩 10 秒就会生成 save.json
+```
+
+#### 备份与迁移
+
+```bash
+# 整个 SAVE 目录就是全部数据，打包即可
+tar czf iwms-backup-$(date +%Y%m%d-%H%M).tar.gz SAVE/
+
+# 恢复
+tar xzf iwms-backup-20261201-1430.tar.gz
+docker compose restart
+```
+
+#### 升级镜像
+
+```bash
+# 方式一：latest 自动跟随最新发布
+docker compose pull && docker compose up -d
+
+# 方式二：固定到指定版本号（推荐生产环境）
+# 编辑 docker-compose.yml，把 image 改为 temp2580/iwms:20261201.2
+docker compose up -d
+
+# 回滚
+docker compose down
+# 改回旧版本号...
+docker compose up -d
+```
+
+#### 修改端口
+
+```yaml
+# docker-compose.yml
+ports:
+  - "8080:2543"           # 宿主机 8080 → 容器 2543
+```
+
+#### 纯 docker run（不用 compose）
+
+```bash
+docker run -d --name iwms \
+  -p 2543:2543 \
+  -v "$(pwd)/SAVE:/save" \
+  -e SAVE_ROOT=/save \
+  -e PORT=2543 \
+  --restart always \
+  temp2580/iwms:latest
+```
+
+> ⚠️ **安全提示**：存档接口 `/api/saves/*` 没有任何鉴权（免登录设计），任何能访问该页面的人都可以读取、覆盖、删除这 5 个档位。若要暴露到公网，请在反向代理层自行添加访问认证（Basic Auth / OAuth2 / IP 白名单等）。
 
 ### 本地开发调试存档接口
 
