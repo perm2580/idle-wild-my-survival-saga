@@ -4,6 +4,53 @@ import { encryptData, decryptData } from '../plugins/crypto'
 import { skillTree, skills } from '../plugins/skillTree'
 import { merchants } from '../plugins/merchants'
 import { resources, resourceLimits } from '../plugins/resource'
+import { listSaves, readSave, writeSave, deleteSave } from '../plugins/saveApi'
+
+// 存档相关的本地 key（不进入游戏存档内容）
+const LEGACY_SAVE_KEY = __APP_NAME__
+const MIRROR_SAVE_KEY = `${__APP_NAME__}:mirror`
+const SLOT_KEY = `${__APP_NAME__}:currentSlot`
+export const MANUAL_SAVE_SLOTS = ['1', '2', '3', '4', '5']
+export const AUTO_SAVE_SLOT = 'auto'
+
+const encodeSuffix = () => btoa(`+++${__APP_NAME__}`)
+const stripSuffix = (raw) => (raw || '').replace(encodeSuffix(), '')
+
+const readStoredSlot = () => {
+  try {
+    return localStorage.getItem(SLOT_KEY) || '1'
+  } catch {
+    return '1'
+  }
+}
+
+// 读取本地镜像存档（自动保存的同时写入，服务端不可用或较新时兜底）
+const readMirror = () => {
+  try {
+    const raw = localStorage.getItem(MIRROR_SAVE_KEY)
+    if (!raw) return null
+    try {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed.payload === 'string') {
+        return { payload: parsed.payload, savedAt: Number(parsed.savedAt) || 0 }
+      }
+    } catch { /* 旧格式，按密文串处理 */ }
+    return { payload: stripSuffix(raw), savedAt: 0 }
+  } catch {
+    return null
+  }
+}
+
+const writeMirror = (payload) => {
+  try {
+    localStorage.setItem(MIRROR_SAVE_KEY, JSON.stringify({ payload, savedAt: Date.now() }))
+  } catch { /* 忽略本地存储异常 */ }
+}
+
+// 自动存档防抖：避免每次操作都请求服务端
+let autoSaveTimer = null
+let pendingAutoPayload = null
+let pendingAutoMeta = null
 
 export const useGameStore = defineStore('game', {
   state: () => ({
@@ -169,6 +216,10 @@ export const useGameStore = defineStore('game', {
     },
     // 游戏状态
     gameState: 'playing', // playing, paused, gameover
+    // 当前选中的手动档位（1-5），仅本地记忆，不写入存档内容
+    currentSlot: readStoredSlot(),
+    // 服务端存档服务是否可用（不可用时降级为 localStorage）
+    serverOnline: false,
     // 任务系统
     activeQuests: [], // 进行中的任务
     completedQuests: [] // 已完成的任务
@@ -209,57 +260,189 @@ export const useGameStore = defineStore('game', {
       this.gameTime.timeScale = value
       if (this.gameTime.timeScaleGlobal || this.gameTime.activitySpeedGlobal) this.gameTime.activitySpeed = value
     },
-    // 初始化游戏
+    // 初始化新游戏（只重置当前对局，不删除服务端档位）
     initGame() {
-      // 重置游戏状态
       this.$reset()
-      localStorage.removeItem(__APP_NAME__)
+      // $reset 会重置本地记忆字段，恢复当前选中档位
+      this.currentSlot = readStoredSlot()
       this.saveGame()
-      this.loadGame()
       this.addToEventLog('你醒来了，发现自己身处一片荒野...')
     },
-    // 保存游戏
-    saveGame() {
-      const filteredState = omit(this.$state, ['eventLog'])
-      const encryptedData = encryptData(filteredState)
-      if (encryptedData) {
-        try {
-          const encodedAppName = btoa(`+++${__APP_NAME__}`)
-          localStorage.setItem(__APP_NAME__, `${encryptedData}${encodedAppName}`)
-          this.addToEventLog('游戏数据已保存')
-        } catch (error) {
-          this.addToEventLog('数据保存失败:', error)
-        }
-      } else {
-        this.addToEventLog('数据加密失败')
+    // 生成存档密文（排除日志与不参与存档的运行时字段）
+    buildSavePayload() {
+      const filteredState = omit(this.$state, ['eventLog', 'currentSlot', 'serverOnline'])
+      return encryptData(filteredState)
+    },
+    // 存档元信息，用于档位列表展示
+    buildSaveMeta() {
+      return {
+        days: this.gameTime.day,
+        level: this.player.level,
+        version: __APP_VERSION__,
       }
     },
-    // 加载游戏
-    loadGame() {
-      const data = localStorage.getItem(__APP_NAME__)
-      if (data) {
-        const encodedAppName = btoa(`+++${__APP_NAME__}`)
-        const saveData = data.replace(encodedAppName, '')
-        if (saveData) {
-          try {
-            this.$state = decryptData(saveData)
-            // 兼容旧存档：补齐新增的倍速字段
-            if (this.gameTime.activitySpeed === undefined) this.gameTime.activitySpeed = this.gameTime.timeScale || 1
-            if (this.gameTime.timeScaleGlobal === undefined) this.gameTime.timeScaleGlobal = false
-            if (this.gameTime.activitySpeedGlobal === undefined) this.gameTime.activitySpeedGlobal = false
-            // 浮窗开关属于临时状态，读档时一律复位，避免存档里残留导致卡在 1 倍速
-            this.gameTime.modifierOpen = false
-            this.resetSkillEffects()
-            this.initBuildingEffects()
-            this.fixSkills()
-            this.addToEventLog('游戏已加载')
-            return true
-          } catch (error) {
-            this.addToEventLog('数据加载失败:', error)
+    // 记忆当前档位
+    setCurrentSlot(slot) {
+      this.currentSlot = slot
+      try {
+        localStorage.setItem(SLOT_KEY, slot)
+      } catch { /* 忽略本地存储异常 */ }
+    },
+    // 自动存档：立即写本地镜像，1.5 秒防抖后写入隐藏的 auto 档
+    saveGame() {
+      const payload = this.buildSavePayload()
+      if (!payload) {
+        this.addToEventLog('数据加密失败')
+        return
+      }
+      writeMirror(payload)
+      pendingAutoPayload = payload
+      pendingAutoMeta = this.buildSaveMeta()
+      if (autoSaveTimer) clearTimeout(autoSaveTimer)
+      autoSaveTimer = setTimeout(() => {
+        autoSaveTimer = null
+        this.flushSave()
+      }, 1500)
+    },
+    // 立即写入 auto 档（刷新/关闭页面前调用）
+    async flushSave() {
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer)
+        autoSaveTimer = null
+      }
+      if (!pendingAutoPayload) return
+      const payload = pendingAutoPayload
+      const meta = pendingAutoMeta
+      pendingAutoPayload = null
+      pendingAutoMeta = null
+      try {
+        await writeSave(AUTO_SAVE_SLOT, payload, meta)
+        this.serverOnline = true
+      } catch (error) {
+        this.serverOnline = false
+        this.addToEventLog(`自动存档未写入服务器：${error.message}`)
+      }
+    },
+    // 手动保存到指定档位
+    async saveSlot(slot) {
+      const payload = this.buildSavePayload()
+      if (!payload) throw new Error('数据加密失败')
+      const meta = this.buildSaveMeta()
+      await writeSave(slot, payload, meta)
+      this.serverOnline = true
+      this.setCurrentSlot(slot)
+      writeMirror(payload)
+      this.addToEventLog(`已保存到档位 ${slot}`)
+      return meta
+    },
+    // 读取指定档位
+    async loadSlot(slot) {
+      const { payload, meta } = await readSave(slot)
+      const state = decryptData(payload)
+      if (!state) throw new Error('存档解密失败')
+      this.applySaveState(state)
+      this.serverOnline = true
+      // auto 档不是用户可见档位，不改变当前档位记忆
+      if (slot !== AUTO_SAVE_SLOT) {
+        this.setCurrentSlot(slot)
+        // 手动档读取后同步写回 auto，保证刷新回到该进度
+        try {
+          await writeSave(AUTO_SAVE_SLOT, payload, this.buildSaveMeta())
+        } catch { /* auto 同步失败不影响读档 */ }
+      }
+      writeMirror(payload)
+      return meta
+    },
+    // 删除指定档位
+    async deleteSlot(slot) {
+      await deleteSave(slot)
+      this.serverOnline = true
+      this.addToEventLog(`已删除档位 ${slot} 的存档`)
+      return true
+    },
+    // 查询全部档位状态（服务端不可用时返回空数组）
+    async listSlots() {
+      try {
+        const { slots } = await listSaves()
+        this.serverOnline = true
+        return slots
+      } catch {
+        this.serverOnline = false
+        return []
+      }
+    },
+    // 是否存在旧版单档存档
+    hasLegacySave() {
+      try {
+        return !!localStorage.getItem(LEGACY_SAVE_KEY)
+      } catch {
+        return false
+      }
+    },
+    // 把旧版单档存档迁移到指定档位
+    async migrateLegacySave(slot) {
+      const raw = localStorage.getItem(LEGACY_SAVE_KEY)
+      if (!raw) throw new Error('没有可迁移的旧存档')
+      const payload = stripSuffix(raw)
+      const state = decryptData(payload)
+      if (!state) throw new Error('旧存档解密失败')
+      const meta = {
+        days: state.gameTime?.day || 0,
+        level: state.player?.level || 1,
+        version: __APP_VERSION__,
+      }
+      await writeSave(slot, payload, meta)
+      this.serverOnline = true
+      this.setCurrentSlot(slot)
+      this.addToEventLog(`旧存档已导入档位 ${slot}`)
+      return true
+    },
+    // 套用存档数据并做旧档兼容处理
+    applySaveState(state) {
+      this.$state = state
+      // 兼容旧存档：补齐新增的倍速字段
+      if (this.gameTime.activitySpeed === undefined) this.gameTime.activitySpeed = this.gameTime.timeScale || 1
+      if (this.gameTime.timeScaleGlobal === undefined) this.gameTime.timeScaleGlobal = false
+      if (this.gameTime.activitySpeedGlobal === undefined) this.gameTime.activitySpeedGlobal = false
+      // 浮窗开关属于临时状态，读档时一律复位，避免存档里残留导致卡在 1 倍速
+      this.gameTime.modifierOpen = false
+      this.resetSkillEffects()
+      this.initBuildingEffects()
+      this.fixSkills()
+      this.addToEventLog('游戏已加载')
+    },
+    // 加载游戏：优先 auto 档，本地镜像更新时覆盖，失败则降级本地/旧档
+    async loadGame() {
+      const mirror = readMirror()
+      try {
+        const meta = await this.loadSlot(AUTO_SAVE_SLOT)
+        const autoSavedAt = meta?.savedAt ? Date.parse(meta.savedAt) : 0
+        // 本地镜像比服务端 auto 更新（例如刚操作完就刷新），以本地为准
+        if (mirror && mirror.savedAt > autoSavedAt + 1000) {
+          const state = decryptData(mirror.payload)
+          if (state) {
+            this.applySaveState(state)
+            this.addToEventLog('已从本地缓存恢复较新进度')
           }
         }
+        return true
+      } catch { /* 服务端不可用或没有 auto 档，走本地降级 */ }
+
+      try {
+        let candidate = mirror
+        if (!candidate) {
+          const legacy = localStorage.getItem(LEGACY_SAVE_KEY)
+          if (legacy) candidate = { payload: stripSuffix(legacy), savedAt: 0 }
+        }
+        if (!candidate) return false
+        const state = decryptData(candidate.payload)
+        if (!state) return false
+        this.applySaveState(state)
+        return true
+      } catch (error) {
+        this.addToEventLog(`数据加载失败：${error.message}`)
+        return false
       }
-      return false
     },
     // 初始化建筑资源上限效果
     initBuildingEffects() {
