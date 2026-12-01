@@ -25,7 +25,11 @@
 | 2026-09-25 01点 | v1.26.0925.01 | 界面调整：顶部工具栏新增原版作者 QQ 群注释；开源地址按钮改为指向本副本仓库；活动面板卡片支持紧凑模式 / 宽松模式一键切换（紧凑模式两列并排、卡片更扁，按钮贴产出信息行末尾），设置写入存档持久化；新增 docker-compose.yml；修复 Docker 容器手动停止显示 143 红字（加 sh -c 把 SIGTERM 退出码转为 0），restart 策略改为 always，新增 healthcheck |
 | 2026-10-20 19点 | v1.26.1020.19 | 彻底修复容器手动停止报 143 红字（此前 09-25 的 sh -c 末尾 case 捕获方案实际无效）：dumb-init 按进程组群发 SIGTERM，sh 自身被信号打死（退出 143），case 分支无机会执行；改用 trap 显式捕获 TERM/INT 并 exit 0，vite 放后台 wait，退出码稳定为 0，进程真崩溃仍原样透出；架构不变，历史镜像 tag 保留 |
 | 2026-10-20 21点 | v1.26.1020.19 | 回退：撤销多阶段/nginx 构建改动（git revert 1edf01d），latest 恢复为单阶段 vite preview 镜像、容器内监听 2543；原因：飞牛手动建容器采用 2543:2543 端口映射，而 nginx 内部监听 80 导致实例无法打开。143 退出码修复保留；v1.26.1020.20 镜像 tag 仍保留，如需使用须将映射改为 2543:80 |
+| 2026-11-30 00点 | v1.26.1130.00 | 新增免登录多档位存档：内置 Node 服务（server.mjs）托管静态页面并提供 /api/saves 接口，存档写入容器内 /save，Compose 映射宿主机 ./SAVE 下的 1、2、3、4、5 五个目录；页面右侧新增「更多」按钮，抽屉内管理 5 个档位，当前档位高亮，保存/读取/删除均有二次确认；自动存档写入隐藏的 auto 档，刷新默认恢复上次进度；旧版 localStorage 单档可在启动时弹窗迁移到指定档位；顶部移除导入/导出按钮，统一收进存档抽屉 |
+| 2026-12-01 | 20261201.1 | 版本规则改为「YYYYMMDD.当天序号」：从本版本起不再使用 v1.26.YYMMDD.HH，改为日期加当天第几次改版，例如 20261201.1、20261201.2；Docker 镜像 tag 同步为「日期.序号」，不加 v 前缀 |
 
+> 版本规则：`YYYYMMDD.当天序号`（如 20261201.1 为 2026-12-01 当天第一次改版，第二次为 20261201.2），Docker 镜像 tag 与版本号完全一致，**不加 `v` 前缀**；此前的 `v1.26.YYMMDD.HH` 规则仅用于历史版本。
+>
 > 说明：除上表所列改动外，其余代码、素材与游戏内容均来自原项目。
 > 感谢AI助手 TraeCode 和模型 DeepSeek-v4.1-Flash 协助（说白了就是我提想法助手给我改代码🤣）。
 
@@ -82,17 +86,41 @@ npm run build
 ```bash
 docker pull temp2580/iwms:latest
 # 或指定版本
-docker pull temp2580/iwms:v1.26.1020.19
+docker pull temp2580/iwms:20261201.1
 ```
 
 ### 运行容器
 ```bash
-docker run -d -p 2543:2543 --name idle-wild-my-survival-saga temp2580/iwms:latest
+docker run -d -p 2543:2543 \
+  -v "$(pwd)/SAVE:/save" \
+  --name idle-wild-my-survival-saga \
+  temp2580/iwms:latest
 ```
 启动后访问 http://localhost:2543
 
+### 存档目录（免登录多档位）
+
+- 容器内固定路径 `/save`，通过卷映射到宿主机 `./SAVE`。
+- 5 个手动档位对应 `./SAVE/1` ~ `./SAVE/5`，自动存档在隐藏的 `./SAVE/auto`。
+- 备份存档 = 直接复制整个 `./SAVE` 目录。
+- 首次启动前建议先建目录，避免 Docker 以 root 创建后普通用户不可写：
+
+```bash
+mkdir -p SAVE/1 SAVE/2 SAVE/3 SAVE/4 SAVE/5 SAVE/auto
+```
+
+> ⚠️ **安全提示**：存档接口没有任何鉴权（免登录设计），任何能访问该页面的人都可以读取、覆盖、删除这 5 个档位。若要暴露到公网，请在反向代理层自行添加访问认证。
+
+### 本地开发调试存档接口
+
+```bash
+npm run build   # 生成 docs/
+npm run serve   # 等价 SAVE_ROOT=./SAVE node server.mjs，监听 2543
+```
+`npm run dev` 只启动 Vite，没有存档接口，此时会自动降级为浏览器 localStorage 单档。
+
 ### 本地构建（仅开发者）
-使用仓库根目录的构建脚本，自动读取 `package.json` 版本号并打双 tag（`latest` + `v<版本>`）：
+使用仓库根目录的构建脚本，自动读取 `package.json` 版本号并打双 tag（`latest` + `版本号`，版本 tag 不带 `v` 前缀）：
 ```bash
 ./docker-build.sh              # 构建镜像
 ./docker-build.sh --push       # 构建并推送到 Docker Hub
@@ -102,9 +130,9 @@ docker run -d -p 2543:2543 --name idle-wild-my-survival-saga temp2580/iwms:lates
 
 也可手动执行：
 ```bash
-docker build -t temp2580/iwms:latest -t temp2580/iwms:v1.26.1020.19 .
+docker build -t temp2580/iwms:latest -t temp2580/iwms:20261201.1 .
 docker push temp2580/iwms:latest
-docker push temp2580/iwms:v1.26.1020.19
+docker push temp2580/iwms:20261201.1
 ```
 
 
