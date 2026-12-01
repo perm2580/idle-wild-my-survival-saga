@@ -378,10 +378,11 @@ const skillBug = () => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning',
-  }).then(() => {
+  }).then(async () => {
     gameStore.unlockedSkills = {}
     gameStore.saveGame()
-    gameStore.loadGame()
+    await gameStore.flushSave()
+    await gameStore.loadGame()
     gameStore.addToEventLog('技能问题已修复')
   }).catch(() => { })
 }
