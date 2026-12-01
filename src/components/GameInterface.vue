@@ -16,11 +16,12 @@ import TradingSystem from './TradingSystem.vue'
 import QuestSystem from './QuestSystem.vue'
 import SkillTreeSystem from './SkillTreeSystem.vue'
 import ModifierPanel from './ModifierPanel.vue'
+import SaveManager from './SaveManager.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { saveAs } from 'file-saver'
 
 const gameStore = useGameStore()
 const gameTimerId = ref(null)
+const saveManagerRef = ref(null)
 
 const gameState = computed(() => gameStore.gameState)
 
@@ -376,7 +377,7 @@ const hourlyUpdate = () => {
 			healthPenalty = 0.08
 			gameStore.addToEventLog(`在${gameStore.getWeatherName()}天气下，缺乏基本资源使你的健康迅速恶化！`)
 		} else {
-			gameStore.addToEventLog('你感到饥饿和口渴，健康下降了')
+			gameStore.addToEventLog('你感到饥荒和口渴，健康下降了')
 		}
 		gameStore.player.health -= gameStore.player.maxHealth * healthPenalty
 		gameStore.player.energy -= gameStore.player.maxEnergy * healthPenalty
@@ -522,23 +523,25 @@ const startGameTimer = () => {
 	}, 1000)
 }
 
-// 初始化游戏
-const initGame = () => {
-	// 尝试加载存档
-	const loaded = gameStore.loadGame()
-	if (!loaded) {
-		// 没有存档，初始化新游戏
+// 初始化游戏：优先恢复 auto 档，其次提示迁移旧存档，最后开新档
+const initGame = async () => {
+	const loaded = await gameStore.loadGame()
+	if (loaded) {
+		ElMessage.success('已恢复上次进度')
+	} else if (gameStore.hasLegacySave()) {
+		gameStore.initGame()
+		ElMessage.info('已开始新游戏，检测到旧版存档')
+		saveManagerRef.value?.openLegacyDialog()
+	} else {
 		gameStore.initGame()
 		ElMessage.success('新游戏已开始')
-	} else {
-		ElMessage.success('游戏存档已加载')
 	}
 	startGameTimer()
 }
 
-// 重新开始游戏
+// 重新开始游戏（只重置当前对局，不删除已保存的档位）
 const restartGame = () => {
-	ElMessageBox.confirm('你确定要删除数据吗?', '提示', {
+	ElMessageBox.confirm('确定要重新开始当前对局吗？已保存的档位不会被删除。', '提示', {
 		type: 'warning',
 		distinguishCancelAndClose: true,
 		confirmButtonText: '确定',
@@ -550,10 +553,14 @@ const restartGame = () => {
 	}).catch(() => { })
 }
 
-// 保存游戏
-const saveGame = () => {
-	gameStore.saveGame()
-	ElMessage.success('游戏数据已保存')
+// 保存到当前档位
+const saveGame = async () => {
+	try {
+		await gameStore.saveSlot(gameStore.currentSlot)
+		ElMessage.success(`已保存到档位 ${gameStore.currentSlot}`)
+	} catch (error) {
+		ElMessage.error(`保存失败：${error.message}`)
+	}
 }
 
 // 暂停/继续游戏
@@ -577,35 +584,6 @@ const togglePause = () => {
 	}
 }
 
-// 导出存档
-const download = () => {
-	try {
-		saveAs(
-			new Blob([localStorage.getItem(__APP_NAME__)], { type: 'application/json' }),
-			`${__APP_TITLE__}存档数据-${new Date().toISOString().slice(0, 10)}-${Date.now()}.json`
-		)
-		ElMessage.success('存档已导出')
-	} catch (error) {
-		ElMessage.error('存档导出失败：' + error.message)
-		gameStore.addToEventLog('存档导出失败：' + error.message)
-	}
-}
-
-// 导入存档
-const upload = (data) => {
-	const file = data.file
-	const reader = new FileReader()
-	reader.onload = (e) => {
-		try {
-			localStorage.setItem(__APP_NAME__, e.target.result)
-			location.reload()
-		} catch (error) {
-			ElMessage.error('存档导入失败：' + error.message)
-		}
-	}
-	reader.readAsText(file);
-}
-
 // 切换暗黑模式
 const toggleDarkMode = () => {
 	gameStore.settings.darkMode = !gameStore.settings.darkMode
@@ -614,15 +592,22 @@ const toggleDarkMode = () => {
 
 const clickDarkMode = () => document.documentElement.classList.toggle('dark', gameStore.settings.darkMode)
 
+// 页面卸载前尽量把待写入的自动存档刷到服务端
+const handleBeforeUnload = () => {
+	gameStore.flushSave()
+}
+
 // 组件挂载时
 onMounted(() => {
 	initGame()
 	clickDarkMode()
+	window.addEventListener('beforeunload', handleBeforeUnload)
 })
 
 // 组件卸载时清除定时器
 onUnmounted(() => {
 	if (gameTimerId.value) clearInterval(gameTimerId.value)
+	window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 </script>
 
@@ -660,19 +645,6 @@ onUnmounted(() => {
 					</el-icon>
 					{{ gameState === 'playing' ? '暂停游戏' : '继续游戏' }}
 				</el-button>
-				<el-button class="button" @click="download" :disabled="gameState !== 'playing'" size="small">
-					<el-icon>
-						<Download />
-					</el-icon>
-					导出存档
-				</el-button>
-				<el-upload class="button el-button el-button--small" action="#" style="display: unset" :http-request="upload"
-					:show-file-list="false" accept="application/json">
-					<el-icon>
-						<Upload />
-					</el-icon>
-					导入存档
-				</el-upload>
 				<el-button tag="a" target="_blank" href="https://github.com/perm2580/idle-wild-my-survival-saga" class="button"
 					size="small">
 					<el-icon>
@@ -736,6 +708,7 @@ onUnmounted(() => {
 			</div>
 		</div>
 		<ModifierPanel />
+		<SaveManager ref="saveManagerRef" />
 		<el-dialog :model-value="gameStore.gameState === 'gameover'"
 			@update:model-value="gameStore.gameState = $event ? 'gameover' : 'playing'" title="游戏结束" width="30%"
 			:close-on-click-modal="false" :show-close="false">
@@ -786,7 +759,7 @@ onUnmounted(() => {
 	}
 
 	.game-controls {
-		/* 固定 4 列，8 个按钮正好两行放下 */
+		/* 固定 4 列，按钮按比例排布 */
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 6px;
