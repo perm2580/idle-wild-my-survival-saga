@@ -377,7 +377,7 @@ const hourlyUpdate = () => {
 			healthPenalty = 0.08
 			gameStore.addToEventLog(`在${gameStore.getWeatherName()}天气下，缺乏基本资源使你的健康迅速恶化！`)
 		} else {
-			gameStore.addToEventLog('你感到饥荒和口渴，健康下降了')
+			gameStore.addToEventLog('你感到饥饿和口渴，健康下降了')
 		}
 		gameStore.player.health -= gameStore.player.maxHealth * healthPenalty
 		gameStore.player.energy -= gameStore.player.maxEnergy * healthPenalty
