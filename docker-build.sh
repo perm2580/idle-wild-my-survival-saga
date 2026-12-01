@@ -1,65 +1,44 @@
 #!/usr/bin/env bash
-# 本地 Docker 构建脚本
-# 用法：
-#   ./docker-build.sh              # 构建镜像（latest + 版本号 双 tag）
-#   ./docker-build.sh --push       # 构建并推送到 Docker Hub
-#   ./docker-build.sh --run        # 构建并启动容器（端口 2543）
-#   ./docker-build.sh --push --run # 构建、推送并启动
 set -euo pipefail
 
-cd "$(dirname "$0")"
+# ============================================
+# idle-wild-my-survival-saga Docker 构建脚本
+# 版本: 20261201.1
+# ============================================
 
-IMAGE_NAME="temp2580/iwms"
-HOST_PORT=2543
-CONTAINER_NAME="idle-wild-my-survival-saga"
-
-DO_PUSH=false
-DO_RUN=false
-for arg in "$@"; do
-  case "$arg" in
-    --push) DO_PUSH=true ;;
-    --run)  DO_RUN=true ;;
-    -h|--help)
-      sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
-      exit 0
-      ;;
-    *) echo "未知参数: $arg（可用: --push --run）" >&2; exit 1 ;;
-  esac
-done
-
-# 从 package.json 读取版本号，直接作为 tag（纯数字与点，无 v 前缀）
-VERSION="$(node -p "require('./package.json').version")"
+VERSION=$(node -e "console.log(require('./package.json').version)")
+DOCKER_USER="${DOCKER_USER:-temp2580}"
+IMAGE_NAME="${DOCKER_USER}/iwms"
 VERSION_TAG="${VERSION}"
+LATEST_TAG="latest"
 
-echo "==> 镜像: ${IMAGE_NAME}"
-echo "==> 标签: latest, ${VERSION_TAG}"
+echo "========================================"
+echo "Building: ${IMAGE_NAME}:${VERSION_TAG}"
+echo "========================================"
 
-echo "==> 构建镜像..."
-docker build \
-  -t "${IMAGE_NAME}:latest" \
-  -t "${IMAGE_NAME}:${VERSION_TAG}" \
-  .
+# 构建镜像
+docker build -t "${IMAGE_NAME}:${VERSION_TAG}" .
+docker tag "${IMAGE_NAME}:${VERSION_TAG}" "${IMAGE_NAME}:${LATEST_TAG}"
+echo "✓ Build complete"
 
-if [ "$DO_PUSH" = true ]; then
-  echo "==> 推送到 Docker Hub..."
-  docker push "${IMAGE_NAME}:latest"
-  docker push "${IMAGE_NAME}:${VERSION_TAG}"
+# 推送镜像
+if [[ "${PUSH:-0}" == "1" ]]; then
+    echo "Pushing to Docker Hub..."
+    docker push "${IMAGE_NAME}:${VERSION_TAG}"
+    docker push "${IMAGE_NAME}:${LATEST_TAG}"
+    echo "✓ Push complete"
 fi
 
-if [ "$DO_RUN" = true ]; then
-  echo "==> 停止并移除旧容器（若存在）..."
-  docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
-
-  echo "==> 启动容器，端口 ${HOST_PORT}..."
-  mkdir -p SAVE/1 SAVE/2 SAVE/3 SAVE/4 SAVE/5 SAVE/auto
-  docker run -d \
-    --name "${CONTAINER_NAME}" \
-    --restart unless-stopped \
-    -p "${HOST_PORT}:2543" \
-    -v "$(pwd)/SAVE:/save" \
-    "${IMAGE_NAME}:latest"
-
-  echo "==> 已启动，访问 http://localhost:${HOST_PORT}"
+# 本地运行
+if [[ "${RUN:-0}" == "1" ]]; then
+    SAVE_DIR="$(pwd)/SAVE"
+    mkdir -p "${SAVE_DIR}"
+    echo "Running container on port 2543, saves at ${SAVE_DIR}"
+    docker run -d --name iwms-dev \
+        -p 2543:2543 \
+        -v "${SAVE_DIR}:/save" \
+        "${IMAGE_NAME}:${VERSION_TAG}"
+    echo "✓ Container running"
 fi
 
-echo "==> 完成。"
+echo "Done. Image: ${IMAGE_NAME}:${VERSION_TAG}"
