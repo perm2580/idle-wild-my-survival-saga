@@ -7,7 +7,7 @@ services:
     image: temp2580/iwms:latest
     # ⚠️ latest 会随每次发布自动指向最新版本，执行 docker compose pull && docker compose up -d 后会升级
     # 若要固定版本避免意外升级，改用下面这行（版本号与 package.json 同步）
-    # image: temp2580/iwms:v1.26.0925.01
+    # image: temp2580/iwms:20261201.1
     network_mode: bridge
     restart: always
     # restart: unless-stopped   # 若想"手动 stop 后不自动拉起"用这个；"崩了也会拉起"始终生效
@@ -18,6 +18,10 @@ services:
         max-file: '1'
     ports:
       - "2543:2543"
+    volumes:
+      # 免登录多档位存档：容器内 /save 映射到宿主机 ./SAVE
+      # 首次启动前可先执行 mkdir -p SAVE/1 SAVE/2 SAVE/3 SAVE/4 SAVE/5 SAVE/auto
+      - ./SAVE:/save
     # - 2543:2543
     # 指定端口
     # command: ["--host", "0.0.0.0", "--port", "自定义端口"]

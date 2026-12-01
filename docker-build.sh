@@ -27,9 +27,9 @@ for arg in "$@"; do
   esac
 done
 
-# 从 package.json 读取版本号，生成 vX.Y.Z 形式 tag
+# 从 package.json 读取版本号，直接作为 tag（纯数字与点，无 v 前缀）
 VERSION="$(node -p "require('./package.json').version")"
-VERSION_TAG="v${VERSION}"
+VERSION_TAG="${VERSION}"
 
 echo "==> 镜像: ${IMAGE_NAME}"
 echo "==> 标签: latest, ${VERSION_TAG}"
@@ -51,10 +51,12 @@ if [ "$DO_RUN" = true ]; then
   docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
 
   echo "==> 启动容器，端口 ${HOST_PORT}..."
+  mkdir -p SAVE/1 SAVE/2 SAVE/3 SAVE/4 SAVE/5 SAVE/auto
   docker run -d \
     --name "${CONTAINER_NAME}" \
     --restart unless-stopped \
     -p "${HOST_PORT}:2543" \
+    -v "$(pwd)/SAVE:/save" \
     "${IMAGE_NAME}:latest"
 
   echo "==> 已启动，访问 http://localhost:${HOST_PORT}"

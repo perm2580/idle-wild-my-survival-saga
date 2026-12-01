@@ -20,9 +20,15 @@ COPY . .
 
 RUN npx vite build
 
+# 创建存档目录（宿主机会通过卷映射覆盖，这里保证容器内路径存在）
+RUN mkdir -p /save/1 /save/2 /save/3 /save/4 /save/5 /save/auto
+
+ENV SAVE_ROOT=/save \
+    PORT=2543
+
+EXPOSE 2543
+
 ENTRYPOINT ["dumb-init", "--"]
-# vite preview 收到 SIGTERM 会返回 143（Node 默认把退出码设成 128+signal_number）
-# 旧写法 sh -c "... || case $? in 143|0) exit 0..." 无效：
-# dumb-init 是按「进程组」群发 SIGTERM，sh 自己也会被信号打死（退出 143），`|| case` 分支根本没机会执行。
-# 正确做法：sh 显式捕获 TERM/INT 并直接 exit 0；vite 放后台用 wait 等。进程崩溃时错误码仍原样透出。
-CMD ["sh", "-c", "trap 'exit 0' TERM INT; npx vite preview --host 0.0.0.0 --port 2543 & wait"]
+# 使用内置 http 服务同时托管静态资源与 /api/saves 存档接口
+# server.mjs 内已处理 SIGTERM/SIGINT，docker stop 退出码为 0
+CMD ["node", "server.mjs"]
