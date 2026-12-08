@@ -29,11 +29,11 @@ jobs:
       - name: 构建 Docker 镜像（双 tag：latest + 版本号）
         run: |
           docker build \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/iwms:latest \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/iwms:${{ steps.version.outputs.tag }} \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/imws-vwb:latest \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/imws-vwb:${{ steps.version.outputs.tag }} \
             .
 
       - name: 推送到 Docker Hub
         run: |
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/iwms:latest
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/iwms:${{ steps.version.outputs.tag }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/imws-vwb:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/imws-vwb:${{ steps.version.outputs.tag }}
