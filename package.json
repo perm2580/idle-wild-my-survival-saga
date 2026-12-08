@@ -1,8 +1,8 @@
 {
-  "name": "idle-wild-my-survival-saga",
+  "name": "imws-vwb",
   "title": "我的荒野放置求生记",
   "private": true,
-  "version": "20261201.1",
+  "version": "3.20261209.1",
   "type": "module",
   "scripts": {
     "dev": "vite --port 2543",
