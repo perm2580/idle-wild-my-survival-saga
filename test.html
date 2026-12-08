@@ -22,52 +22,53 @@
   .screen{width:100%;height:100%;background:var(--bg);border-radius:32px;overflow:hidden;display:flex;flex-direction:column;position:relative}
 
   /* ===== 顶部固定区（滚动时整体缩小）===== */
-  .top-fixed{flex:none;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.07);z-index:12;transition:background .25s}
+  .top-fixed{flex:none;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.07);z-index:12}
   .row{transition:height .25s,padding .25s,font-size .25s;overflow:hidden}
 
-  /* 标题栏：极简，内容进「更多」 */
-  .title{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:linear-gradient(135deg,#409EFF,#6a5cff);color:#fff}
-  .title .name{font-size:13px;font-weight:700;white-space:nowrap;transition:font-size .25s}
-  .title .mini{font-size:11px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);border-radius:12px;padding:2px 9px;transition:all .25s}
+  /* 标题行：极简，内容可收进「更多」 */
+  .title{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:linear-gradient(135deg,#409EFF,#6a5cff);color:#fff}
+  .title .name{font-size:12px;font-weight:700;white-space:nowrap;transition:font-size .25s}
+  .title .mini{font-size:10px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);border-radius:11px;padding:1px 8px;transition:all .25s}
 
-  /* 环境条：天数 / 季节 / 天气 / 时间 / 暂停 */
-  .env{height:42px;display:flex;align-items:center;gap:7px;padding:0 11px;transition:height .25s}
+  /* ① 控制栏 / 设置栏 —— 锁定在标题行下方第一行 */
+  .ctrl{height:46px;display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);background:#fafbfc;transition:height .25s}
+  .ctrl .c{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;color:#909399;position:relative;transition:font-size .25s}
+  .ctrl .c .ci{font-size:17px;line-height:1;transition:font-size .25s}
+  .ctrl .c.on{color:var(--primary);font-weight:700}
+  .ctrl .c .dot{position:absolute;top:5px;right:calc(50% - 16px);width:6px;height:6px;background:var(--danger);border-radius:50%}
+
+  /* ② 环境条：天数 / 季节 / 天气 / 时间 / 暂停 */
+  .env{height:40px;display:flex;align-items:center;gap:7px;padding:0 11px;transition:height .25s}
   .env .e{font-size:12px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:3px;transition:font-size .25s}
   .env .sp{flex:1}
   .env .w{background:#fff7e6;color:#d98324;border-radius:11px;padding:2px 8px;font-size:11px}
   .env .clk{font-size:16px;font-weight:800;color:var(--primary);transition:font-size .25s}
   .env .pause{background:var(--danger);color:#fff;border:none;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700}
 
-  /* 资源条：3列多行横条，图标 / 文字可切换 */
+  /* ③ 资源条：3 列多行横条，图标 / 文字可切换 */
   .res{padding:6px 9px 8px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;transition:padding .25s}
-  .cell{background:#f7f9fc;border:1px solid #eef0f4;border-radius:9px;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:height .25s,flex-direction .25s}
-  .cell .ic{font-size:17px;line-height:1;transition:font-size .25s}
-  .cell .nm{font-size:10px;color:#9aa1ad;transition:font-size .25s}
-  .cell .num{font-size:12px;font-weight:800;color:#333;transition:font-size .25s}
+  .cell{background:#f7f9fc;border:1px solid #eef0f4;border-radius:9px;height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:height .25s,flex-direction .25s}
+  .cell .ic{font-size:16px;line-height:1;transition:font-size .25s}
+  .cell .nm{font-size:9px;color:#9aa1ad;transition:font-size .25s}
+  .cell .num{font-size:11px;font-weight:800;color:#333;transition:font-size .25s}
   .cell .txt{display:none;font-size:11px;font-weight:700;color:#555;white-space:nowrap}
-  .cell.more{background:transparent;border-style:dashed;color:#b6bdc8;font-size:11px}
+  .cell.more{background:transparent;border-style:dashed;color:#b6bdc8;font-size:10px}
 
-  /* 控制栏（从底部移到顶部）*/
-  .ctrl{height:46px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);transition:height .25s}
-  .ctrl .c{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;color:#909399;position:relative;transition:font-size .25s}
-  .ctrl .c .ci{font-size:17px;line-height:1;transition:font-size .25s}
-  .ctrl .c.on{color:var(--primary);font-weight:700}
-  .ctrl .c .dot{position:absolute;top:5px;right:calc(50% - 16px);width:6px;height:6px;background:var(--danger);border-radius:50%}
-
-  /* compact：滚动后缩小 + 图标转文字 */
-  .screen.compact .title{height:24px}
-  .screen.compact .title .name{font-size:11px}
-  .screen.compact .title .mini{font-size:10px;padding:1px 7px}
-  .screen.compact .env{height:28px}
+  /* compact：滚动后缩小 + 资源图标转文字 */
+  .screen.compact .title{height:22px}
+  .screen.compact .title .name{font-size:10px}
+  .screen.compact .title .mini{font-size:9px;padding:1px 6px}
+  .screen.compact .ctrl{height:34px}
+  .screen.compact .ctrl .ci{font-size:14px}
+  .screen.compact .env{height:26px}
   .screen.compact .env .e{font-size:10px}
   .screen.compact .env .clk{font-size:12px}
-  .screen.compact .res{padding:4px 9px 5px;gap:4px}
-  .screen.compact .cell{height:22px;flex-direction:row;gap:5px}
+  .screen.compact .res{padding:4px 9px 5px;gap:3px}
+  .screen.compact .cell{height:19px;flex-direction:row;gap:4px}
   .screen.compact .cell .ic,.screen.compact .cell .nm{display:none}
   .screen.compact .cell .txt{display:inline}
-  .screen.compact .cell .num{font-size:11px}
-  .screen.compact .ctrl{height:36px}
-  .screen.compact .ctrl .ci{font-size:14px}
+  .screen.compact .cell .num{font-size:10px}
+  .screen.compact .cell.more{display:none}
 
   /* ===== 内容滚动区 ===== */
   .content{flex:1;overflow-y:auto;scrollbar-width:none;padding:9px 10px 22px}
@@ -144,6 +145,16 @@
       <div class="screen" id="screen-main">
         <div class="top-fixed">
           <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+
+          <!-- ① 控制栏：锁定标题行下第一行 -->
+          <div class="row ctrl">
+            <div class="c on"><span class="ci">🏠</span>活动</div>
+            <div class="c" data-act="save"><span class="ci">💾</span>存档</div>
+            <div class="c" data-act="mod"><span class="ci">🪄</span>修改器</div>
+            <div class="c" data-act="more"><span class="ci">⋯</span>更多<span class="dot"></span></div>
+          </div>
+
+          <!-- ② 环境条 -->
           <div class="row env">
             <span class="e">📅 第18天</span>
             <span class="e w">🌱 春 60%</span>
@@ -152,6 +163,8 @@
             <span class="clk">14:32</span>
             <button class="pause">⏸</button>
           </div>
+
+          <!-- ③ 资源条：3 列多行 -->
           <div class="row res">
             <div class="cell"><span class="ic">🍖</span><span class="txt">食物</span><span class="nm">食物</span><span class="num">128</span></div>
             <div class="cell"><span class="ic">💧</span><span class="txt">水</span><span class="nm">水</span><span class="num">96</span></div>
@@ -159,12 +172,9 @@
             <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
             <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
             <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
-          </div>
-          <div class="row ctrl">
-            <div class="c on"><span class="ci">🏠</span>活动</div>
-            <div class="c" data-act="save"><span class="ci">💾</span>存档</div>
-            <div class="c" data-act="mod"><span class="ci">🪄</span>修改器</div>
-            <div class="c" data-act="more"><span class="ci">⋯</span>更多<span class="dot"></span></div>
+            <div class="cell"><span class="ic">🧵</span><span class="txt">布料</span><span class="nm">布料</span><span class="num">8</span></div>
+            <div class="cell"><span class="ic">🦴</span><span class="txt">兽骨</span><span class="nm">兽骨</span><span class="num">5</span></div>
+            <div class="cell more">＋ 更多资源</div>
           </div>
         </div>
         <div class="content">
@@ -229,7 +239,7 @@
         </div></div>
       </div>
     </div>
-    <div class="cap">① 主界面 · 控制栏在顶部 · 上下滑动看固定栏缩小</div>
+    <div class="cap">① 主界面 · 控制栏锁定第一行 · 上下滑动看缩小</div>
   </div>
 
   <!-- ② 滚动缩小态 -->
@@ -238,6 +248,10 @@
       <div class="screen compact">
         <div class="top-fixed">
           <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+          <div class="row ctrl">
+            <div class="c on"><span class="ci">🏠</span>活动</div><div class="c"><span class="ci">💾</span>存档</div>
+            <div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div>
+          </div>
           <div class="row env">
             <span class="e">📅 第18天</span><span class="e w">🌱 春 60%</span><span class="e w">☀️ 晴</span>
             <span class="sp"></span><span class="clk">14:32</span><button class="pause">⏸</button>
@@ -249,10 +263,9 @@
             <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
             <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
             <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
-          </div>
-          <div class="row ctrl">
-            <div class="c on"><span class="ci">🏠</span>活动</div><div class="c"><span class="ci">💾</span>存档</div>
-            <div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div>
+            <div class="cell"><span class="ic">🧵</span><span class="txt">布料</span><span class="nm">布料</span><span class="num">8</span></div>
+            <div class="cell"><span class="ic">🦴</span><span class="txt">兽骨</span><span class="nm">兽骨</span><span class="num">5</span></div>
+            <div class="cell more">＋ 更多资源</div>
           </div>
         </div>
         <div class="content">
@@ -271,7 +284,7 @@
         </div>
       </div>
     </div>
-    <div class="cap">② 滚动后 · 环境/资源固定并缩小，图标转文字（滚回顶部恢复大图标）</div>
+    <div class="cap">② 滚动后 · 顶部固定区全缩小，资源图标转文字（滚回恢复大图标）</div>
   </div>
 
   <!-- ③ 存档 + 重生 -->
@@ -280,6 +293,7 @@
       <div class="screen">
         <div class="top-fixed">
           <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+          <div class="row ctrl"><div class="c"><span class="ci">🏠</span>活动</div><div class="c on"><span class="ci">💾</span>存档</div><div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div></div>
           <div class="row env"><span class="e">📅 第18天</span><span class="e w">🌱 春 60%</span><span class="e w">☀️ 晴</span><span class="sp"></span><span class="clk">14:32</span><button class="pause">⏸</button></div>
           <div class="row res">
             <div class="cell"><span class="ic">🍖</span><span class="txt">食物</span><span class="nm">食物</span><span class="num">128</span></div>
@@ -288,8 +302,10 @@
             <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
             <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
             <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
+            <div class="cell"><span class="ic">🧵</span><span class="txt">布料</span><span class="nm">布料</span><span class="num">8</span></div>
+            <div class="cell"><span class="ic">🦴</span><span class="txt">兽骨</span><span class="nm">兽骨</span><span class="num">5</span></div>
+            <div class="cell more">＋ 更多资源</div>
           </div>
-          <div class="row ctrl"><div class="c"><span class="ci">🏠</span>活动</div><div class="c on"><span class="ci">💾</span>存档</div><div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div></div>
         </div>
         <div class="content"><div class="card"><div class="ct"><span>👨‍🔧 幸存者 · Lv.6</span></div><div class="stat"><div class="sl"><span>❤️ 健康</span><span class="v">78 / 100</span></div><div class="bar b-green"><i></i></div></div></div></div>
         <div class="fd show"><div class="sheet"><div class="handle"></div>
@@ -313,6 +329,7 @@
       <div class="screen">
         <div class="top-fixed">
           <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+          <div class="row ctrl"><div class="c"><span class="ci">🏠</span>活动</div><div class="c on"><span class="ci">💾</span>存档</div><div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div></div>
           <div class="row env"><span class="e">📅 第18天</span><span class="e w">🌱 春 60%</span><span class="e w">☀️ 晴</span><span class="sp"></span><span class="clk">14:32</span><button class="pause">⏸</button></div>
           <div class="row res">
             <div class="cell"><span class="ic">🍖</span><span class="txt">食物</span><span class="nm">食物</span><span class="num">128</span></div>
@@ -321,8 +338,10 @@
             <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
             <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
             <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
+            <div class="cell"><span class="ic">🧵</span><span class="txt">布料</span><span class="nm">布料</span><span class="num">8</span></div>
+            <div class="cell"><span class="ic">🦴</span><span class="txt">兽骨</span><span class="nm">兽骨</span><span class="num">5</span></div>
+            <div class="cell more">＋ 更多资源</div>
           </div>
-          <div class="row ctrl"><div class="c"><span class="ci">🏠</span>活动</div><div class="c on"><span class="ci">💾</span>存档</div><div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div></div>
         </div>
         <div class="content"><div class="card"><div class="ct"><span>👨‍🔧 幸存者 · Lv.6</span></div><div class="stat"><div class="sl"><span>❤️ 健康</span><span class="v">78 / 100</span></div><div class="bar b-green"><i></i></div></div></div></div>
         <div class="fd show center"><div class="confirm">
@@ -339,27 +358,22 @@
 </div>
 
 <script>
-  // 主界面：滚动超过阈值时缩小固定栏
   var s = document.getElementById('screen-main');
   var c = s.querySelector('.content');
   c.addEventListener('scroll', function(){
     if (c.scrollTop > 18) s.classList.add('compact');
     else s.classList.remove('compact');
   });
-  // 控制栏点击弹出对应抽屉
   var map = {save:'fd-save', mod:'fd-mod', more:'fd-more'};
   document.querySelectorAll('#screen-main .ctrl .c').forEach(function(el){
     el.addEventListener('click', function(){
       var key = el.getAttribute('data-act');
-      if (key && map[key]) { document.getElementById(map[key]).classList.add('show'); }
+      if (key && map[key]) document.getElementById(map[key]).classList.add('show');
     });
   });
-  // 抽屉内关闭 / 取消
   document.querySelectorAll('#screen-main .fd').forEach(function(fd){
     fd.addEventListener('click', function(e){
-      if (e.target === fd || e.target.classList.contains('gho') || e.target.classList.contains('pri')) {
-        fd.classList.remove('show');
-      }
+      if (e.target === fd || e.target.classList.contains('gho') || e.target.classList.contains('pri')) fd.classList.remove('show');
     });
   });
 </script>
