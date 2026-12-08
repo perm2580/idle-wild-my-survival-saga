@@ -9,7 +9,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-IMAGE_NAME="temp2580/iwms"
+IMAGE_NAME="temp2580/imws-vwb"
 HOST_PORT=2543
 CONTAINER_NAME="idle-wild-my-survival-saga"
 
