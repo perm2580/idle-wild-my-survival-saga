@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - trae
+  workflow_dispatch:
 
 jobs:
   build:
@@ -30,11 +31,11 @@ jobs:
       - name: 构建 Docker 镜像（双 tag：latest + 带 2. 前缀的版本号）
         run: |
           docker build \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vtr:latest \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vtr:${{ steps.version.outputs.tag }} \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vt:latest \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vt:${{ steps.version.outputs.tag }} \
             .
 
       - name: 推送到 Docker Hub
         run: |
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vtr:latest
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vtr:${{ steps.version.outputs.tag }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vt:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/iwms-vt:${{ steps.version.outputs.tag }}
