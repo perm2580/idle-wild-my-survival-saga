@@ -2,333 +2,366 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>我的荒野放置求生记 · 竖屏版设计方案</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>竖屏版界面预览 · 我的荒野放置求生记</title>
 <style>
   :root{
-    --primary:#409EFF; --primary-light:#ecf5ff;
-    --success:#67C23A; --warning:#E6A23C; --danger:#F56C6C; --purple:#8e44ad;
-    --bg:#f5f7fa; --card:#ffffff; --text:#303133; --sub:#909399; --line:#ebeef5;
+    --primary:#409EFF;--primary-light:#ecf5ff;--success:#67C23A;--warning:#E6A23C;
+    --danger:#F56C6C;--purple:#8e44ad;--bg:#f5f7fa;--card:#fff;--text:#303133;
+    --sub:#909399;--line:#ebeef5;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef1f6;color:var(--text);line-height:1.6}
-  .page{max-width:1320px;margin:0 auto;padding:32px 20px 60px}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#e9edf3;color:var(--text);line-height:1.5}
+  .doc-title{text-align:center;font-size:13px;color:#8a93a2;padding:16px 10px 4px;letter-spacing:.5px}
+  .stage{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;align-items:flex-start;padding:18px 16px 48px}
+  .mock{display:flex;flex-direction:column;align-items:center;gap:9px}
+  .cap{font-size:12px;color:#6b7280;background:#fff;border:1px solid #e2e6ee;border-radius:14px;padding:5px 13px;text-align:center}
 
-  /* 文档头 */
-  .doc-head{background:linear-gradient(135deg,#409EFF,#6a5cff);color:#fff;border-radius:16px;padding:28px 32px;margin-bottom:26px;box-shadow:0 8px 24px rgba(64,158,255,.28)}
-  .doc-head h1{font-size:26px;margin-bottom:8px}
-  .doc-head p{opacity:.92;font-size:14px}
-  .badge{display:inline-block;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:3px 12px;font-size:12px;margin-right:8px;margin-top:12px}
+  .phone{width:372px;height:748px;background:#17181b;border-radius:40px;padding:9px;box-shadow:0 18px 44px rgba(0,0,0,.3);position:relative;flex:none}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:140px;height:24px;background:#17181b;border-radius:0 0 14px 14px;z-index:30}
+  .screen{width:100%;height:100%;background:var(--bg);border-radius:32px;overflow:hidden;display:flex;flex-direction:column;position:relative}
 
-  /* 通用区块 */
-  .sec{background:#fff;border-radius:14px;padding:24px 28px;margin-bottom:22px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
-  .sec h2{font-size:19px;margin-bottom:16px;padding-left:12px;border-left:4px solid var(--primary)}
-  .sec h3{font-size:15px;margin:18px 0 10px;color:#4a4a4a}
+  /* ===== 顶部固定区（滚动时整体缩小）===== */
+  .top-fixed{flex:none;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.07);z-index:12;transition:background .25s}
+  .row{transition:height .25s,padding .25s,font-size .25s;overflow:hidden}
 
-  /* 对比表 */
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
-  th{background:#fafbfc;font-weight:600;color:#555}
-  .old{color:#b0b4bc}
-  .new{color:#1f7a3d;font-weight:600}
-  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
-  .tag.keep{background:#e8f8ee;color:#2e8b57}
-  .tag.move{background:#fff3e0;color:#d98324}
+  /* 标题栏：极简，内容进「更多」 */
+  .title{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:linear-gradient(135deg,#409EFF,#6a5cff);color:#fff}
+  .title .name{font-size:13px;font-weight:700;white-space:nowrap;transition:font-size .25s}
+  .title .mini{font-size:11px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);border-radius:12px;padding:2px 9px;transition:all .25s}
 
-  /* mockup 区 */
-  .mockups{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
-  .mock-item{display:flex;flex-direction:column;align-items:center;gap:10px}
-  .mock-label{font-size:13px;color:#666;font-weight:600;text-align:center}
-  .phone{width:380px;height:760px;background:#1a1a1a;border-radius:42px;padding:10px;box-shadow:0 16px 40px rgba(0,0,0,.28);position:relative;flex:none}
-  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:150px;height:26px;background:#1a1a1a;border-radius:0 0 16px 16px;z-index:30}
-  .screen{width:100%;height:100%;background:var(--bg);border-radius:33px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  /* 环境条：天数 / 季节 / 天气 / 时间 / 暂停 */
+  .env{height:42px;display:flex;align-items:center;gap:7px;padding:0 11px;transition:height .25s}
+  .env .e{font-size:12px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:3px;transition:font-size .25s}
+  .env .sp{flex:1}
+  .env .w{background:#fff7e6;color:#d98324;border-radius:11px;padding:2px 8px;font-size:11px}
+  .env .clk{font-size:16px;font-weight:800;color:var(--primary);transition:font-size .25s}
+  .env .pause{background:var(--danger);color:#fff;border:none;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700}
 
-  /* 应用栏 */
-  .appbar{height:76px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:26px 14px 6px;flex:none}
-  .appbar .ttl{font-size:17px;font-weight:700}
-  .about-btn{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5);color:#fff;font-size:12px;border-radius:14px;padding:3px 10px}
+  /* 资源条：3列多行横条，图标 / 文字可切换 */
+  .res{padding:6px 9px 8px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;transition:padding .25s}
+  .cell{background:#f7f9fc;border:1px solid #eef0f4;border-radius:9px;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:height .25s,flex-direction .25s}
+  .cell .ic{font-size:17px;line-height:1;transition:font-size .25s}
+  .cell .nm{font-size:10px;color:#9aa1ad;transition:font-size .25s}
+  .cell .num{font-size:12px;font-weight:800;color:#333;transition:font-size .25s}
+  .cell .txt{display:none;font-size:11px;font-weight:700;color:#555;white-space:nowrap}
+  .cell.more{background:transparent;border-style:dashed;color:#b6bdc8;font-size:11px}
 
-  /* 状态条 */
-  .statusbar{background:#fff;margin:8px 10px 0;border-radius:12px;padding:9px 12px;box-shadow:0 2px 8px rgba(0,0,0,.06);flex:none}
-  .sb-top{display:flex;align-items:center;justify-content:space-between;font-size:13px}
-  .sb-day{font-weight:700;color:#333}
-  .sb-time{font-size:19px;font-weight:800;color:var(--primary)}
-  .sb-weather{background:#fff7e6;color:#d98324;border-radius:12px;padding:2px 9px;font-size:12px}
-  .sb-season{display:flex;align-items:center;gap:6px;font-size:11px;color:#888;margin-top:6px}
-  .sb-bar{flex:1;height:5px;background:#eef0f4;border-radius:3px;overflow:hidden}
-  .sb-bar i{display:block;height:100%;width:46%;background:linear-gradient(90deg,#67C23A,#E6A23C)}
-  .pause-btn{background:var(--danger);color:#fff;border:none;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600}
+  /* 控制栏（从底部移到顶部）*/
+  .ctrl{height:46px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);transition:height .25s}
+  .ctrl .c{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;color:#909399;position:relative;transition:font-size .25s}
+  .ctrl .c .ci{font-size:17px;line-height:1;transition:font-size .25s}
+  .ctrl .c.on{color:var(--primary);font-weight:700}
+  .ctrl .c .dot{position:absolute;top:5px;right:calc(50% - 16px);width:6px;height:6px;background:var(--danger);border-radius:50%}
 
-  /* 滚动区 */
-  .scroll{flex:1;overflow-y:auto;padding:8px 10px 96px;scrollbar-width:none}
-  .scroll::-webkit-scrollbar{display:none}
-  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
-  .card-t{font-size:12px;font-weight:700;color:#666;margin-bottom:8px;display:flex;justify-content:space-between}
-  .card-t small{color:#aaa;font-weight:400}
+  /* compact：滚动后缩小 + 图标转文字 */
+  .screen.compact .title{height:24px}
+  .screen.compact .title .name{font-size:11px}
+  .screen.compact .title .mini{font-size:10px;padding:1px 7px}
+  .screen.compact .env{height:28px}
+  .screen.compact .env .e{font-size:10px}
+  .screen.compact .env .clk{font-size:12px}
+  .screen.compact .res{padding:4px 9px 5px;gap:4px}
+  .screen.compact .cell{height:22px;flex-direction:row;gap:5px}
+  .screen.compact .cell .ic,.screen.compact .cell .nm{display:none}
+  .screen.compact .cell .txt{display:inline}
+  .screen.compact .cell .num{font-size:11px}
+  .screen.compact .ctrl{height:36px}
+  .screen.compact .ctrl .ci{font-size:14px}
 
-  /* 状态条 */
-  .stat{margin-bottom:9px}
-  .stat-l{display:flex;align-items:center;font-size:12px;margin-bottom:4px}
-  .stat-l .v{margin-left:auto;color:#888;font-size:11px}
-  .bar{height:9px;border-radius:5px;background:#eef0f4;overflow:hidden}
-  .bar i{display:block;height:100%;border-radius:5px}
-  .pbar i{background:var(--purple);width:62%}
-  .hbar i{background:var(--success);width:78%}
-  .ebar i{background:var(--warning);width:45%}
-
-  /* 资源 chips */
-  .chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-  .chips::-webkit-scrollbar{display:none}
-  .chip{flex:none;background:#f7f9fc;border:1px solid #eef0f4;border-radius:10px;padding:7px 11px;min-width:70px;text-align:center}
-  .chip .ic{font-size:17px;display:block}
-  .chip .n{font-size:13px;font-weight:700;margin-top:2px}
-  .chip .lb{font-size:10px;color:#aaa}
-
-  /* 标签 */
-  .tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px 0 8px}
+  /* ===== 内容滚动区 ===== */
+  .content{flex:1;overflow-y:auto;scrollbar-width:none;padding:9px 10px 22px}
+  .content::-webkit-scrollbar{display:none}
+  .card{background:#fff;border-radius:12px;padding:11px;margin-bottom:9px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+  .ct{font-size:12px;font-weight:700;color:#606266;margin-bottom:7px;display:flex;justify-content:space-between}
+  .ct small{color:#b0b6c0;font-weight:400;font-size:10px}
+  .stat{margin-bottom:8px}
+  .stat:last-child{margin-bottom:0}
+  .sl{display:flex;font-size:11px;margin-bottom:4px}
+  .sl .v{margin-left:auto;color:#9aa1ad;font-size:10px}
+  .bar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px}
+  .b-purple i{background:var(--purple);width:62%}
+  .b-green i{background:var(--success);width:78%}
+  .b-orange i{background:var(--warning);width:45%}
+  .tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:1px 0 9px}
   .tabs::-webkit-scrollbar{display:none}
-  .tab{flex:none;font-size:12px;padding:6px 13px;border-radius:16px;background:#fff;color:#777;border:1px solid #e8ebf0}
+  .tab{flex:none;font-size:11px;padding:6px 13px;border-radius:15px;background:#fff;color:#888;border:1px solid #e8ebf0}
   .tab.on{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:700}
+  .acts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .act{background:var(--primary-light);border:1px solid #d9ecff;color:#2b6cb0;border-radius:10px;padding:10px 6px;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .act .ai{font-size:19px}
+  .act small{font-size:9px;color:#7aa5cc;font-weight:400}
+  .act.g{background:#eef9f0;border-color:#d4edda;color:#2e8b57}
+  .act.o{background:#fff6e8;border-color:#fde3c4;color:#c47f1c}
+  .log{font-size:10px;color:#9aa1ad;padding:4px 0;border-bottom:1px dashed #f0f2f5}
+  .log b{color:#606266}
 
-  /* 活动按钮 */
-  .act{display:flex;flex-direction:column;gap:8px}
-  .act-row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-  .act-btn{background:var(--primary-light);border:1px solid #d9ecff;color:#2b6cb0;border-radius:10px;padding:11px 8px;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px}
-  .act-btn .ic{font-size:20px}
-  .act-btn small{font-size:10px;color:#7aa5cc;font-weight:400}
-  .act-btn.green{background:#eef9f0;border-color:#d4edda;color:#2e8b57}
-  .act-btn.orange{background:#fff6e8;border-color:#fde3c4;color:#c47f1c}
-
-  /* 日志 */
-  .log-line{font-size:11px;color:#888;padding:3px 0;border-bottom:1px dashed #f0f2f5}
-  .log-line:last-child{border:none}
-  .log-line b{color:#555}
-
-  /* 底部导航 */
-  .bottomnav{position:absolute;bottom:0;left:0;right:0;height:72px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);box-shadow:0 -2px 12px rgba(0,0,0,.06);z-index:20;padding-bottom:6px}
-  .nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:#888;position:relative}
-  .nav .ic{font-size:21px}
-  .nav.on{color:var(--primary);font-weight:700}
-  .nav .dot{position:absolute;top:6px;right:26px;width:7px;height:7px;background:var(--danger);border-radius:50%}
-
-  /* 弹窗 mock（覆盖层） */
-  .overlay{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:flex-end}
-  .sheet{width:100%;background:#fff;border-radius:18px 18px 0 0;max-height:82%;display:flex;flex-direction:column;overflow:hidden}
-  .sheet-h{padding:14px 16px 10px;border-bottom:1px solid var(--line);flex:none}
-  .sheet-h h4{font-size:15px}
-  .sheet-h p{font-size:10px;color:#aaa;margin-top:3px}
-  .sheet-b{padding:12px 16px;overflow-y:auto;flex:1}
-  .sheet-f{padding:10px 16px 16px;border-top:1px solid var(--line);display:flex;gap:10px;flex:none}
-  .btn{flex:1;border:none;border-radius:9px;padding:10px;font-size:13px;font-weight:600}
+  /* ===== 抽屉 / 弹窗 ===== */
+  .fd{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:40;display:none}
+  .fd.show{display:flex;align-items:flex-end}
+  .fd.center{align-items:center;justify-content:center}
+  .sheet{width:100%;background:#fff;border-radius:18px 18px 0 0;max-height:78%;display:flex;flex-direction:column;overflow:hidden}
+  .handle{width:34px;height:4px;background:#dcdfe6;border-radius:2px;margin:7px auto 0}
+  .sh{padding:10px 15px 8px;border-bottom:1px solid var(--line)}
+  .sh h4{font-size:14px}
+  .sh p{font-size:10px;color:#aaa;margin-top:2px}
+  .sb{padding:10px 15px;overflow-y:auto;flex:1}
+  .sf{padding:9px 15px 14px;border-top:1px solid var(--line);display:flex;gap:9px;flex:none}
+  .btn{flex:1;border:none;border-radius:9px;padding:9px;font-size:12px;font-weight:700}
   .btn.pri{background:var(--primary);color:#fff}
-  .btn.gho{background:#f0f2f5;color:#666}
-  .field{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f2f4f7;font-size:12px}
-  .field .box{background:#f7f9fc;border:1px solid #e4e8ef;border-radius:6px;padding:4px 12px;color:#666;font-size:12px;min-width:90px;text-align:right}
-  .mini-tabs{display:flex;gap:5px;margin-bottom:8px}
-  .mini-tab{font-size:11px;padding:5px 12px;border-radius:12px;background:#f0f2f5;color:#777}
-  .mini-tab.on{background:var(--primary-light);color:var(--primary);font-weight:700}
-  .quick{background:var(--primary-light);border:1px solid #d9ecff;color:#2b6cb0;border-radius:8px;padding:8px;font-size:12px;width:100%;margin-top:10px;font-weight:600}
-  .slot{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:9px}
+  .btn.gho{background:#f0f2f5;color:#777}
+  .btn.red{background:var(--danger);color:#fff}
+  .field{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f2f4f7;font-size:11px}
+  .field .box{background:#f7f9fc;border:1px solid #e4e8ef;border-radius:6px;padding:3px 11px;color:#666;font-size:11px;min-width:78px;text-align:right}
+  .slot{border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px}
   .slot.cur{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
-  .slot .row1{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
-  .slot .row2{font-size:10px;color:#aaa;margin:3px 0 8px}
-  .slot .row3{display:flex;gap:6px}
-  .slot .row3 button{flex:1;border:1px solid #d9ecff;background:var(--primary-light);color:#2b6cb0;border-radius:6px;padding:5px;font-size:11px}
-  .handle{width:36px;height:4px;background:#dcdfe6;border-radius:2px;margin:6px auto 0}
-
-  /* 说明列表 */
-  .pts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-  .pt{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:14px}
-  .pt .n{font-size:12px;color:var(--primary);font-weight:700}
-  .pt h4{font-size:14px;margin:5px 0 6px}
-  .pt p{font-size:12px;color:#777}
-  .note{background:#fff8e6;border:1px solid #ffe0a3;border-radius:10px;padding:12px 14px;font-size:13px;color:#8a6d2f;margin-top:16px}
-  .foot{text-align:center;color:#aaa;font-size:12px;margin-top:26px}
+  .slot .r1{display:flex;justify-content:space-between;font-size:12px;font-weight:700}
+  .slot .r1 em{color:var(--success);font-size:9px;font-style:normal}
+  .slot .r2{font-size:9px;color:#aaa;margin:3px 0 7px}
+  .slot .r3{display:flex;gap:6px}
+  .slot .r3 button{flex:1;border:1px solid #d9ecff;background:var(--primary-light);color:#2b6cb0;border-radius:6px;padding:4px;font-size:10px}
+  .slot .r3 button.del{color:var(--danger);border-color:#fde2e2;background:#fef0f0}
+  .rebirth{width:100%;margin-top:2px;border:1px solid #fbc4c4;background:#fef0f0;color:var(--danger);border-radius:10px;padding:10px;font-size:12px;font-weight:800}
+  .io{display:flex;gap:8px;margin-top:4px}
+  .io button{flex:1;background:var(--primary-light);border:1px solid #d9ecff;color:#2b6cb0;border-radius:8px;padding:7px;font-size:10px;font-weight:700}
+  .confirm{width:82%;background:#fff;border-radius:16px;padding:20px 18px 16px;text-align:center}
+  .confirm .warn{font-size:34px}
+  .confirm h4{font-size:15px;margin:8px 0 6px}
+  .confirm p{font-size:12px;color:#8a93a2;line-height:1.6}
+  .confirm .btns{display:flex;gap:10px;margin-top:16px}
+  .mini-tab{font-size:10px;padding:5px 11px;border-radius:11px;background:#f0f2f5;color:#777;display:inline-block;margin:0 4px 8px 0}
+  .mini-tab.on{background:var(--primary-light);color:var(--primary);font-weight:700}
 </style>
 </head>
 <body>
-<div class="page">
+<div class="doc-title">竖屏版界面预览 · 我的荒野放置求生记 · workbuddy 分支</div>
+<div class="stage">
 
-  <div class="doc-head">
-    <h1>📱 竖屏版界面设计方案</h1>
-    <p>我的荒野放置求生记 · WorkBuddy 分支 · 仅设计预览，未改动任何代码</p>
-    <span class="badge">单列流式布局</span>
-    <span class="badge">底部拇指导航</span>
-    <span class="badge">修改器 / 存档入口保留并优化</span>
-  </div>
-
-  <!-- 设计思路 -->
-  <div class="sec">
-    <h2>一、设计思路与现状对比</h2>
-    <table>
-      <thead><tr><th style="width:18%">区域</th><th style="width:38%">现状（手机端）</th><th>竖屏新方案</th></tr></thead>
-      <tbody>
-        <tr><td><b>整体布局</b></td><td class="old">两列：左 42% 状态/资源 + 右 58% 操作区，窄屏每列都很挤</td><td class="new">单列流式布局，从上到下：状态条 → 玩家 → 资源 → 功能标签 → 操作区 → 日志</td></tr>
-        <tr><td><b>时间/天气</b></td><td class="old">整行置顶，占地较高</td><td class="new">压缩为一条常驻状态条：天数 · 时间 · 季节进度 · 天气 · 暂停键</td></tr>
-        <tr><td><b>功能标签</b></td><td class="old">8 个标签挤在一行</td><td class="new">可横向滑动的胶囊标签，当前项高亮，不挤压</td></tr>
-        <tr><td><b>修改器入口</b> <span class="tag keep">保留</span><span class="tag move">移位</span></td><td class="old">右下角悬浮圆球，单手易误触/遮挡内容</td><td class="new">移入底部固定导航栏第 3 格「修改器」，拇指正对，点击弹出底部抽屉</td></tr>
-        <tr><td><b>存档入口</b> <span class="tag keep">保留</span><span class="tag move">移位</span></td><td class="old">右侧边缘竖排「更多」，点击区域小</td><td class="new">移入底部固定导航栏第 2 格「存档」，大按钮；5 档位抽屉照旧</td></tr>
-        <tr><td><b>顶部 5 按钮</b></td><td class="old">夜间/保存/删除/暂停/开源 横排</td><td class="new">暂停键上提到状态条常驻；其余收进「更多」面板，功能全部保留</td></tr>
-        <tr><td><b>事件日志</b></td><td class="old">常驻占整行</td><td class="new">默认折叠为一行摘要，点击展开，节省首屏空间</td></tr>
-      </tbody>
-    </table>
-    <div class="note">⚠️ 所有原有功能（修改器、5 档位存档、夜间模式、保存/删除、开源地址、关于、版权署名）100% 保留，仅调整位置与呈现方式。</div>
-  </div>
-
-  <!-- 预览 -->
-  <h2 style="font-size:19px;margin:6px 0 18px;padding-left:12px;border-left:4px solid var(--primary)">二、竖屏预览（三个界面状态）</h2>
-  <div class="mockups">
-
-    <!-- 屏1 主界面 -->
-    <div class="mock-item">
-      <div class="phone">
-        <div class="notch"></div>
-        <div class="screen">
-          <div class="appbar">
-            <span class="ttl">我的荒野放置求生记</span>
-            <span class="about-btn">ⓘ 关于</span>
+  <!-- ① 主界面（可交互：上下滑动看缩小） -->
+  <div class="mock">
+    <div class="phone"><div class="notch"></div>
+      <div class="screen" id="screen-main">
+        <div class="top-fixed">
+          <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+          <div class="row env">
+            <span class="e">📅 第18天</span>
+            <span class="e w">🌱 春 60%</span>
+            <span class="e w">☀️ 晴</span>
+            <span class="sp"></span>
+            <span class="clk">14:32</span>
+            <button class="pause">⏸</button>
           </div>
-          <div class="statusbar">
-            <div class="sb-top">
-              <span class="sb-day">📅 第 18 天</span>
-              <span class="sb-time">14:32</span>
-              <span class="sb-weather">☀️ 晴</span>
-              <button class="pause-btn">⏸ 暂停</button>
-            </div>
-            <div class="sb-season"><span>🌱 春季</span><div class="sb-bar"><i></i></div><span>60%</span></div>
+          <div class="row res">
+            <div class="cell"><span class="ic">🍖</span><span class="txt">食物</span><span class="nm">食物</span><span class="num">128</span></div>
+            <div class="cell"><span class="ic">💧</span><span class="txt">水</span><span class="nm">水</span><span class="num">96</span></div>
+            <div class="cell"><span class="ic">🪵</span><span class="txt">木材</span><span class="nm">木材</span><span class="num">54</span></div>
+            <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
+            <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
+            <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
           </div>
-          <div class="scroll">
-            <div class="card">
-              <div class="card-t"><span>👨‍🔧 幸存者 · Lv.6</span><small>技能总等级 24</small></div>
-              <div class="stat"><div class="stat-l"><span>经验</span><span class="v">320 / 520</span></div><div class="bar pbar"><i></i></div></div>
-              <div class="stat"><div class="stat-l"><span>❤️ 健康</span><span class="v">78/100 · 健康</span></div><div class="bar hbar"><i></i></div></div>
-              <div class="stat"><div class="stat-l"><span>⚡ 体力</span><span class="v">45/100 · 有些疲惫</span></div><div class="bar ebar"><i></i></div></div>
-            </div>
-            <div class="card">
-              <div class="card-t"><span>🎒 资源</span><small>左右滑动 →</small></div>
-              <div class="chips">
-                <div class="chip"><span class="ic">🍖</span><span class="n">128</span><span class="lb">食物</span></div>
-                <div class="chip"><span class="ic">💧</span><span class="n">96</span><span class="lb">水</span></div>
-                <div class="chip"><span class="ic">🪵</span><span class="n">54</span><span class="lb">木材</span></div>
-                <div class="chip"><span class="ic">🪨</span><span class="n">37</span><span class="lb">石头</span></div>
-                <div class="chip"><span class="ic">🌿</span><span class="n">21</span><span class="lb">草药</span></div>
-              </div>
-            </div>
-            <div class="tabs">
-              <span class="tab on">活动</span><span class="tab">建筑</span><span class="tab">研究</span><span class="tab">探索</span><span class="tab">交易</span><span class="tab">任务</span><span class="tab">技能</span><span class="tab">成就</span>
-            </div>
-            <div class="card">
-              <div class="card-t"><span>⚡ 主动活动</span><small>倍速 2x</small></div>
-              <div class="act">
-                <div class="act-row">
-                  <div class="act-btn"><span class="ic">🍎</span>采集浆果<small>食物 +3~6</small></div>
-                  <div class="act-btn green"><span class="ic">💧</span>收集雨水<small>水 +4~8</small></div>
-                  <div class="act-btn green"><span class="ic">🪵</span>收集木材<small>木材 +2~5</small></div>
-                  <div class="act-btn orange"><span class="ic">🏕️</span>搭建营地<small>建造庇护所</small></div>
-                </div>
-              </div>
-            </div>
-            <div class="card">
-              <div class="card-t"><span>📜 事件日志</span><small>点击展开 ▼</small></div>
-              <div class="log-line"><b>14:30</b> 采集到 4 单位食物</div>
-              <div class="log-line"><b>14:00</b> 搭建庇护所提供保护</div>
-            </div>
-          </div>
-          <div class="bottomnav">
-            <div class="nav on"><span class="ic">🏠</span>活动</div>
-            <div class="nav"><span class="ic">💾</span>存档</div>
-            <div class="nav"><span class="ic">🪄</span>修改器</div>
-            <div class="nav"><span class="ic">⋯</span>更多<span class="dot"></span></div>
+          <div class="row ctrl">
+            <div class="c on"><span class="ci">🏠</span>活动</div>
+            <div class="c" data-act="save"><span class="ci">💾</span>存档</div>
+            <div class="c" data-act="mod"><span class="ci">🪄</span>修改器</div>
+            <div class="c" data-act="more"><span class="ci">⋯</span>更多<span class="dot"></span></div>
           </div>
         </div>
-      </div>
-      <div class="mock-label">① 主界面 · 单列流式 + 底部导航</div>
-    </div>
-
-    <!-- 屏2 修改器 -->
-    <div class="mock-item">
-      <div class="phone">
-        <div class="notch"></div>
-        <div class="screen">
-          <div class="appbar"><span class="ttl">我的荒野放置求生记</span><span class="about-btn">ⓘ 关于</span></div>
-          <div class="statusbar">
-            <div class="sb-top"><span class="sb-day">📅 第 18 天</span><span class="sb-time">14:32</span><span class="sb-weather">☀️ 晴</span><button class="pause-btn">⏸ 暂停</button></div>
-            <div class="sb-season"><span>🌱 春季</span><div class="sb-bar"><i></i></div><span>60%</span></div>
+        <div class="content">
+          <div class="card">
+            <div class="ct"><span>👨‍🔧 幸存者 · Lv.6</span><small>技能总等级 24</small></div>
+            <div class="stat"><div class="sl"><span>经验</span><span class="v">320 / 520</span></div><div class="bar b-purple"><i></i></div></div>
+            <div class="stat"><div class="sl"><span>❤️ 健康</span><span class="v">78 / 100</span></div><div class="bar b-green"><i></i></div></div>
+            <div class="stat"><div class="sl"><span>⚡ 体力</span><span class="v">45 / 100</span></div><div class="bar b-orange"><i></i></div></div>
           </div>
-          <div class="scroll" style="filter:blur(1px);opacity:.6">
-            <div class="card"><div class="card-t"><span>👨‍🔧 幸存者 · Lv.6</span></div><div class="stat"><div class="stat-l"><span>❤️ 健康</span></div><div class="bar hbar"><i></i></div></div></div>
-            <div class="card"><div class="card-t"><span>🎒 资源</span></div><div class="chips"><div class="chip"><span class="ic">🍖</span><span class="n">128</span></div></div></div>
-          </div>
-          <div class="overlay">
-            <div class="sheet">
-              <div class="handle"></div>
-              <div class="sheet-h"><h4>🪄 游戏修改器</h4><p>浮窗打开期间按 1 倍速运行 · 点「应用修改」生效</p></div>
-              <div class="sheet-b">
-                <div class="mini-tabs"><span class="mini-tab on">玩家</span><span class="mini-tab">资源</span><span class="mini-tab">技能</span><span class="mini-tab">时间与状态</span></div>
-                <div class="field"><span>幸存者等级</span><span class="box">6</span></div>
-                <div class="field"><span>健康 / 最大</span><span class="box">78 / 100</span></div>
-                <div class="field"><span>体力 / 最大</span><span class="box">45 / 100</span></div>
-                <div class="field"><span>生存天数</span><span class="box">18</span></div>
-                <button class="quick">💚 一键回满健康与体力</button>
-              </div>
-              <div class="sheet-f"><button class="btn gho">关闭</button><button class="btn pri">应用修改</button></div>
+          <div class="tabs"><span class="tab on">活动</span><span class="tab">建筑</span><span class="tab">研究</span><span class="tab">探索</span><span class="tab">交易</span><span class="tab">任务</span><span class="tab">技能</span><span class="tab">成就</span></div>
+          <div class="card">
+            <div class="ct"><span>⚡ 主动活动</span><small>倍速 2x</small></div>
+            <div class="acts">
+              <div class="act"><span class="ai">🍎</span>采集浆果<small>食物 +3~6</small></div>
+              <div class="act g"><span class="ai">💧</span>收集雨水<small>水 +4~8</small></div>
+              <div class="act g"><span class="ai">🪵</span>收集木材<small>木材 +2~5</small></div>
+              <div class="act o"><span class="ai">🏕️</span>搭建营地<small>建造庇护所</small></div>
             </div>
           </div>
+          <div class="card">
+            <div class="ct"><span>📜 事件日志</span><small>展开 ▼</small></div>
+            <div class="log"><b>14:30</b> 采集到 4 单位食物</div>
+            <div class="log"><b>14:00</b> 庇护所提供保护</div>
+            <div class="log"><b>13:20</b> 天气转为晴朗</div>
+          </div>
+          <div class="card"><div class="ct"><span>🎯 进行中任务</span></div><div class="log"><b>建造</b> 搭建 3 座建筑 · 2/3</div><div class="log"><b>探索</b> 探索 2 个区域 · 0/2</div></div>
+          <div class="card"><div class="ct"><span>🏆 最近成就</span></div><div class="log"><b>✅</b> 初来乍到 · 存活 5 天</div><div class="log"><b>🔒</b> 荒野大师 · 存活 50 天</div></div>
         </div>
+        <!-- 存档抽屉 -->
+        <div class="fd" id="fd-save"><div class="sheet"><div class="handle"></div>
+          <div class="sh"><h4>💾 存档管理</h4><p>免登录 · 全局共享 · 服务端在线</p></div>
+          <div class="sb">
+            <div class="slot cur"><div class="r1"><span>档位 1 <em>当前</em></span></div><div class="r2">第 18 天 · Lv.6 · 保存于 12-08 14:30</div><div class="r3"><button>保存</button><button>读取</button><button class="del">删除</button></div></div>
+            <div class="slot"><div class="r1"><span>档位 2</span></div><div class="r2">第 9 天 · Lv.3 · 保存于 12-06 20:15</div><div class="r3"><button>保存</button><button>读取</button><button class="del">删除</button></div></div>
+            <div class="slot"><div class="r1"><span>档位 3</span></div><div class="r2">空档位</div><div class="r3"><button>保存</button><button style="opacity:.5">读取</button><button class="del" style="opacity:.5">删除</button></div></div>
+            <div class="io"><button>⬇ 导出当前档位</button><button>⬆ 导入到当前档位</button></div>
+          </div>
+          <div class="sf"><button class="rebirth">♻️ 重生 · 清空全部本地存档</button></div>
+        </div></div>
+        <!-- 修改器抽屉 -->
+        <div class="fd" id="fd-mod"><div class="sheet"><div class="handle"></div>
+          <div class="sh"><h4>🪄 游戏修改器</h4><p>浮窗期间按 1 倍速运行 · 点「应用修改」生效</p></div>
+          <div class="sb">
+            <span class="mini-tab on">玩家</span><span class="mini-tab">资源</span><span class="mini-tab">技能</span><span class="mini-tab">时间与状态</span>
+            <div class="field"><span>幸存者等级</span><span class="box">6</span></div>
+            <div class="field"><span>健康 / 最大</span><span class="box">78 / 100</span></div>
+            <div class="field"><span>体力 / 最大</span><span class="box">45 / 100</span></div>
+            <div class="field"><span>生存天数</span><span class="box">18</span></div>
+          </div>
+          <div class="sf"><button class="btn gho">关闭</button><button class="btn pri">应用修改</button></div>
+        </div></div>
+        <!-- 更多面板 -->
+        <div class="fd" id="fd-more"><div class="sheet"><div class="handle"></div>
+          <div class="sh"><h4>⋯ 更多</h4><p>标题栏次要内容收纳于此</p></div>
+          <div class="sb">
+            <div class="field"><span>🌙 夜间模式</span><span class="box">关闭</span></div>
+            <div class="field"><span>💾 立即保存</span><span class="box">›</span></div>
+            <div class="field"><span>📖 开源地址</span><span class="box">›</span></div>
+            <div class="field"><span>ⓘ 关于 / 版权</span><span class="box">›</span></div>
+          </div>
+          <div class="sf"><button class="btn gho">关闭</button></div>
+        </div></div>
       </div>
-      <div class="mock-label">② 修改器 · 底部抽屉（原悬浮球移入导航）</div>
     </div>
+    <div class="cap">① 主界面 · 控制栏在顶部 · 上下滑动看固定栏缩小</div>
+  </div>
 
-    <!-- 屏3 存档 -->
-    <div class="mock-item">
-      <div class="phone">
-        <div class="notch"></div>
-        <div class="screen">
-          <div class="appbar"><span class="ttl">我的荒野放置求生记</span><span class="about-btn">ⓘ 关于</span></div>
-          <div class="statusbar">
-            <div class="sb-top"><span class="sb-day">📅 第 18 天</span><span class="sb-time">14:32</span><span class="sb-weather">☀️ 晴</span><button class="pause-btn">⏸ 暂停</button></div>
-            <div class="sb-season"><span>🌱 春季</span><div class="sb-bar"><i></i></div><span>60%</span></div>
+  <!-- ② 滚动缩小态 -->
+  <div class="mock">
+    <div class="phone"><div class="notch"></div>
+      <div class="screen compact">
+        <div class="top-fixed">
+          <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+          <div class="row env">
+            <span class="e">📅 第18天</span><span class="e w">🌱 春 60%</span><span class="e w">☀️ 晴</span>
+            <span class="sp"></span><span class="clk">14:32</span><button class="pause">⏸</button>
           </div>
-          <div class="scroll" style="filter:blur(1px);opacity:.6">
-            <div class="card"><div class="card-t"><span>👨‍🔧 幸存者 · Lv.6</span></div><div class="stat"><div class="stat-l"><span>❤️ 健康</span></div><div class="bar hbar"><i></i></div></div></div>
+          <div class="row res">
+            <div class="cell"><span class="ic">🍖</span><span class="txt">食物</span><span class="nm">食物</span><span class="num">128</span></div>
+            <div class="cell"><span class="ic">💧</span><span class="txt">水</span><span class="nm">水</span><span class="num">96</span></div>
+            <div class="cell"><span class="ic">🪵</span><span class="txt">木材</span><span class="nm">木材</span><span class="num">54</span></div>
+            <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
+            <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
+            <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
           </div>
-          <div class="overlay">
-            <div class="sheet">
-              <div class="handle"></div>
-              <div class="sheet-h"><h4>💾 存档管理</h4><p>免登录 · 全局共享 · 服务端在线</p></div>
-              <div class="sheet-b">
-                <div class="slot cur"><div class="row1"><span>档位 1 <span style="color:var(--success);font-size:10px">当前</span></span></div><div class="row2">第 18 天 · Lv.6 · 保存于 12-08 14:30</div><div class="row3"><button>保存</button><button>读取</button><button style="color:var(--danger)">删除</button></div></div>
-                <div class="slot"><div class="row1"><span>档位 2</span></div><div class="row2">第 9 天 · Lv.3 · 保存于 12-06 20:15</div><div class="row3"><button>保存</button><button>读取</button><button style="color:var(--danger)">删除</button></div></div>
-                <div class="slot"><div class="row1"><span>档位 3</span></div><div class="row2">空档位</div><div class="row3"><button>保存</button><button style="opacity:.5">读取</button><button style="opacity:.5;color:var(--danger)">删除</button></div></div>
-                <div style="display:flex;gap:8px;margin-top:6px"><button class="quick" style="margin:0">⬇ 导出当前档位</button><button class="quick" style="margin:0">⬆ 导入到当前档位</button></div>
-              </div>
-              <div class="sheet-f"><button class="btn gho">关闭</button></div>
+          <div class="row ctrl">
+            <div class="c on"><span class="ci">🏠</span>活动</div><div class="c"><span class="ci">💾</span>存档</div>
+            <div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div>
+          </div>
+        </div>
+        <div class="content">
+          <div class="card">
+            <div class="ct"><span>👨‍🔧 幸存者 · Lv.6</span><small>技能总等级 24</small></div>
+            <div class="stat"><div class="sl"><span>经验</span><span class="v">320 / 520</span></div><div class="bar b-purple"><i></i></div></div>
+            <div class="stat"><div class="sl"><span>❤️ 健康</span><span class="v">78 / 100</span></div><div class="bar b-green"><i></i></div></div>
+          </div>
+          <div class="card">
+            <div class="ct"><span>⚡ 主动活动</span></div>
+            <div class="acts">
+              <div class="act"><span class="ai">🍎</span>采集浆果<small>食物 +3~6</small></div>
+              <div class="act g"><span class="ai">💧</span>收集雨水<small>水 +4~8</small></div>
             </div>
           </div>
         </div>
       </div>
-      <div class="mock-label">③ 存档 · 底部抽屉（原右侧「更多」移入导航）</div>
     </div>
-
+    <div class="cap">② 滚动后 · 环境/资源固定并缩小，图标转文字（滚回顶部恢复大图标）</div>
   </div>
 
-  <!-- 改动要点 -->
-  <div class="sec" style="margin-top:26px">
-    <h2>三、关键改动要点（待你确认后才实施）</h2>
-    <div class="pts">
-      <div class="pt"><div class="n">01 · 布局</div><h4>两列 → 单列</h4><p>去掉 42%/58% 双列，改为整宽单列纵向滚动，消除窄屏挤压与横向溢出。</p></div>
-      <div class="pt"><div class="n">02 · 状态条</div><h4>信息高度压缩</h4><p>天数、时间、季节进度、天气、暂停键合并为一条常驻卡片，首屏即可纵览全局。</p></div>
-      <div class="pt"><div class="n">03 · 修改器</div><h4>悬浮球 → 底部导航</h4><p>按钮不删除，改为底部固定导航栏第 3 格；弹窗改为底部抽屉，输入区更大更好点。</p></div>
-      <div class="pt"><div class="n">04 · 存档</div><h4>侧边条 → 底部导航</h4><p>「更多」入口不删除，改为底部第 2 格「存档」；5 档位、导入导出全部保留。</p></div>
-      <div class="pt"><div class="n">05 · 标签与按钮</div><h4>横滑标签 + 大按钮</h4><p>8 个功能标签横向滑动；主动活动改为 2 列大按钮，触控目标 ≥ 44px。</p></div>
-      <div class="pt"><div class="n">06 · 更多面板</div><h4>收纳次要按钮</h4><p>夜间模式、删除数据、开源地址、关于收进底部「更多」，不再挤占顶部空间。</p></div>
+  <!-- ③ 存档 + 重生 -->
+  <div class="mock">
+    <div class="phone"><div class="notch"></div>
+      <div class="screen">
+        <div class="top-fixed">
+          <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+          <div class="row env"><span class="e">📅 第18天</span><span class="e w">🌱 春 60%</span><span class="e w">☀️ 晴</span><span class="sp"></span><span class="clk">14:32</span><button class="pause">⏸</button></div>
+          <div class="row res">
+            <div class="cell"><span class="ic">🍖</span><span class="txt">食物</span><span class="nm">食物</span><span class="num">128</span></div>
+            <div class="cell"><span class="ic">💧</span><span class="txt">水</span><span class="nm">水</span><span class="num">96</span></div>
+            <div class="cell"><span class="ic">🪵</span><span class="txt">木材</span><span class="nm">木材</span><span class="num">54</span></div>
+            <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
+            <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
+            <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
+          </div>
+          <div class="row ctrl"><div class="c"><span class="ci">🏠</span>活动</div><div class="c on"><span class="ci">💾</span>存档</div><div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div></div>
+        </div>
+        <div class="content"><div class="card"><div class="ct"><span>👨‍🔧 幸存者 · Lv.6</span></div><div class="stat"><div class="sl"><span>❤️ 健康</span><span class="v">78 / 100</span></div><div class="bar b-green"><i></i></div></div></div></div>
+        <div class="fd show"><div class="sheet"><div class="handle"></div>
+          <div class="sh"><h4>💾 存档管理</h4><p>档位保存 / 读取 · 重生清空全部</p></div>
+          <div class="sb">
+            <div class="slot cur"><div class="r1"><span>档位 1 <em>当前</em></span></div><div class="r2">第 18 天 · Lv.6 · 保存于 12-08 14:30</div><div class="r3"><button>保存</button><button>读取</button><button class="del">删除</button></div></div>
+            <div class="slot"><div class="r1"><span>档位 2</span></div><div class="r2">第 9 天 · Lv.3 · 保存于 12-06 20:15</div><div class="r3"><button>保存</button><button>读取</button><button class="del">删除</button></div></div>
+            <div class="slot"><div class="r1"><span>档位 3 · 空档位</span></div><div class="r3"><button>保存</button><button style="opacity:.5">读取</button><button class="del" style="opacity:.5">删除</button></div></div>
+            <div class="io"><button>⬇ 导出当前档位</button><button>⬆ 导入到当前档位</button></div>
+          </div>
+          <div class="sf"><button class="rebirth">♻️ 重生 · 清空全部本地存档</button></div>
+        </div></div>
+      </div>
     </div>
-    <div class="note">
-      💡 <b>待你决策</b>：预览确认后，我需要知道——(1) 是否采用底部导航方案？(2) 修改器/存档用「底部抽屉」还是保留原来的居中弹窗？(3) 深色模式是否也要适配这套布局？你拍板后我再在 workbuddy 分支改代码。
-    </div>
+    <div class="cap">③ 存档 · 只管存档控制 · 保留「重生」清空存档按钮</div>
   </div>
 
-  <div class="foot">WorkBuddy · 竖屏设计预览 · 未修改任何代码 · 等待最终指令</div>
+  <!-- ④ 重生二次确认 -->
+  <div class="mock">
+    <div class="phone"><div class="notch"></div>
+      <div class="screen">
+        <div class="top-fixed">
+          <div class="row title"><span class="name">🏝️ 我的荒野放置求生记</span><span class="mini">更多</span></div>
+          <div class="row env"><span class="e">📅 第18天</span><span class="e w">🌱 春 60%</span><span class="e w">☀️ 晴</span><span class="sp"></span><span class="clk">14:32</span><button class="pause">⏸</button></div>
+          <div class="row res">
+            <div class="cell"><span class="ic">🍖</span><span class="txt">食物</span><span class="nm">食物</span><span class="num">128</span></div>
+            <div class="cell"><span class="ic">💧</span><span class="txt">水</span><span class="nm">水</span><span class="num">96</span></div>
+            <div class="cell"><span class="ic">🪵</span><span class="txt">木材</span><span class="nm">木材</span><span class="num">54</span></div>
+            <div class="cell"><span class="ic">🪨</span><span class="txt">石头</span><span class="nm">石头</span><span class="num">37</span></div>
+            <div class="cell"><span class="ic">🌿</span><span class="txt">草药</span><span class="nm">草药</span><span class="num">21</span></div>
+            <div class="cell"><span class="ic">⚙️</span><span class="txt">金属</span><span class="nm">金属</span><span class="num">12</span></div>
+          </div>
+          <div class="row ctrl"><div class="c"><span class="ci">🏠</span>活动</div><div class="c on"><span class="ci">💾</span>存档</div><div class="c"><span class="ci">🪄</span>修改器</div><div class="c"><span class="ci">⋯</span>更多</div></div>
+        </div>
+        <div class="content"><div class="card"><div class="ct"><span>👨‍🔧 幸存者 · Lv.6</span></div><div class="stat"><div class="sl"><span>❤️ 健康</span><span class="v">78 / 100</span></div><div class="bar b-green"><i></i></div></div></div></div>
+        <div class="fd show center"><div class="confirm">
+          <div class="warn">♻️</div>
+          <h4>是否放弃一切重新来过？</h4>
+          <p>所有本地存档将被永久清空，<br>你将从第 1 天重新开始。</p>
+          <div class="btns"><button class="btn gho">取消</button><button class="btn red">确认重生</button></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="cap">④ 重生二次确认 ·「是否放弃一切重新来过？」</div>
+  </div>
+
 </div>
+
+<script>
+  // 主界面：滚动超过阈值时缩小固定栏
+  var s = document.getElementById('screen-main');
+  var c = s.querySelector('.content');
+  c.addEventListener('scroll', function(){
+    if (c.scrollTop > 18) s.classList.add('compact');
+    else s.classList.remove('compact');
+  });
+  // 控制栏点击弹出对应抽屉
+  var map = {save:'fd-save', mod:'fd-mod', more:'fd-more'};
+  document.querySelectorAll('#screen-main .ctrl .c').forEach(function(el){
+    el.addEventListener('click', function(){
+      var key = el.getAttribute('data-act');
+      if (key && map[key]) { document.getElementById(map[key]).classList.add('show'); }
+    });
+  });
+  // 抽屉内关闭 / 取消
+  document.querySelectorAll('#screen-main .fd').forEach(function(fd){
+    fd.addEventListener('click', function(e){
+      if (e.target === fd || e.target.classList.contains('gho') || e.target.classList.contains('pri')) {
+        fd.classList.remove('show');
+      }
+    });
+  });
+</script>
 </body>
 </html>
