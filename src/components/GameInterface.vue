@@ -33,18 +33,26 @@ const centerPanelTab = ref('activity')
 
 // 移动端响应式判断（< 768px 或用户明确设置 layoutMobile）
 const isMobile = computed(() => {
-  const forced = gameStore.settings?.layoutMobile
-  if (forced === true || forced === false) return forced
-  return window.innerWidth < 768
+	const forced = gameStore.settings?.layoutMobile
+	if (forced === true || forced === false) return forced
+	return window.innerWidth < 768
 })
 
 // 切换横竖屏布局（true = 竖屏，false = 横屏）
 const setLayoutMode = (mobile) => {
-  gameStore.settings = { ...gameStore.settings, layoutMobile: mobile }
+	gameStore.settings = { ...gameStore.settings, layoutMobile: mobile }
 }
 
 // 竖屏下打开存档抽屉
 const openMobileSave = () => saveManagerRef.value?.openDrawer?.()
+
+// 竖屏设置页可选的时间流速档位
+const mobileSpeedOptions = [1, 2, 5, 10, 20]
+
+// 时间流速只影响时钟/生存消耗等，不改动主动操作倍速
+const setTimeScale = (value) => {
+	gameStore.gameTime.timeScale = value
+}
 
 // 推进游戏时间
 const advanceTime = (minutes) => {
@@ -602,13 +610,13 @@ const togglePause = () => {
 	}
 }
 
-// 切换暗黑模式
-const toggleDarkMode = () => {
-	gameStore.settings.darkMode = !gameStore.settings.darkMode
-	clickDarkMode()
+// 跟随浏览器/系统主题（不再提供手动夜间模式按钮）
+const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
+const applyColorScheme = (dark) => {
+	gameStore.settings.darkMode = dark
+	document.documentElement.classList.toggle('dark', dark)
 }
-
-const clickDarkMode = () => document.documentElement.classList.toggle('dark', gameStore.settings.darkMode)
+const onColorSchemeChange = (event) => applyColorScheme(event.matches)
 
 // 页面卸载前尽量把待写入的自动存档刷到服务端
 const handleBeforeUnload = () => {
@@ -617,14 +625,16 @@ const handleBeforeUnload = () => {
 
 // 组件挂载时
 onMounted(() => {
+	applyColorScheme(colorScheme.matches)
+	colorScheme.addEventListener('change', onColorSchemeChange)
 	initGame()
-	clickDarkMode()
 	window.addEventListener('beforeunload', handleBeforeUnload)
 })
 
 // 组件卸载时清除定时器
 onUnmounted(() => {
 	if (gameTimerId.value) clearInterval(gameTimerId.value)
+	colorScheme.removeEventListener('change', onColorSchemeChange)
 	window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 </script>
@@ -675,12 +685,11 @@ onUnmounted(() => {
 				<div class="panel mob-tab-panel" v-else-if="centerPanelTab === 'settings'">
 					<div class="panel-head">⚙️ 设置</div>
 					<div style="padding:12px;font-size:13px;color:#606266;line-height:1.8">
-						<div>🌙 夜间模式：<el-switch :model-value="gameStore.settings.darkMode" @change="toggleDarkMode"/></div>
-						<div style="margin-top:4px">💾 当前档位：{{ gameStore.currentSlot }} （点击顶部「存档」按钮管理）</div>
+						<div>💾 当前档位：{{ gameStore.currentSlot }} （点击顶部「存档」按钮管理）</div>
 						<div style="margin-top:4px;display:flex;align-items:center;gap:6px">
 							<span>🎮 时间流速：</span>
-							<el-select :model-value="gameStore.clockSpeed" size="small" style="width:120px" @change="gameStore.setClockSpeed">
-								<el-option v-for="n in 30" :key="n" :label="`×${n} 倍速`" :value="n" />
+							<el-select :model-value="gameStore.gameTime.timeScale" size="small" style="width:120px" @change="setTimeScale">
+								<el-option v-for="n in mobileSpeedOptions" :key="n" :label="`×${n} 倍速`" :value="n" />
 							</el-select>
 						</div>
 						<div style="margin-top:10px">
@@ -695,19 +704,15 @@ onUnmounted(() => {
 			</div>
 			<MobileTabBar v-model="centerPanelTab" />
 			<!-- 修改器保持原有浮窗模式 -->
-			<ModifierPanel />
+			<ModifierPanel mobile />
 			<SaveManager ref="saveManagerRef" />
 		</template>
 
 		<!-- ========== PC 端（保持原三栏） ========== -->
 		<template v-else>
-			<div class="game-header">
-				<div class="game-controls">
-					<el-button class="button" @click="toggleDarkMode" size="small">
-						<el-icon v-if="gameStore.settings.darkMode"><Sunny /></el-icon>
-						<el-icon v-else><Moon /></el-icon>
-						{{ !gameStore.settings.darkMode ? '夜间模式' : '白天模式' }}
-					</el-button>
+			<!-- 控制栏传送到标题栏右侧 -->
+			<Teleport to="#app-header-actions">
+				<div class="header-controls">
 					<el-button class="button" @click="saveGame" :disabled="gameState !== 'playing'" size="small">
 						<el-icon><MessageBox /></el-icon>保存数据
 					</el-button>
@@ -724,7 +729,7 @@ onUnmounted(() => {
 					</el-button>
 					<el-button class="button layout-switch" size="small" title="切换到竖屏" aria-label="切换到竖屏" @click="setLayoutMode(true)">📱</el-button>
 				</div>
-			</div>
+			</Teleport>
 			<div class="game-main">
 				<div class="game-panel left-panel">
 					<PlayerStatus />
@@ -777,17 +782,24 @@ onUnmounted(() => {
 	color: var(--el-text-color-primary);
 }
 
-.game-header {
-	display: grid;
-	justify-content: end;
+/* 标题栏右侧控制栏（由 Teleport 渲染到 App 标题栏） */
+.header-controls {
+	display: flex;
 	align-items: center;
-	padding: 10px;
-	margin-bottom: 10px;
+	gap: 6px;
 }
 
-.game-controls {
-	display: flex;
-	flex-wrap: wrap;
+.header-controls .button {
+	margin-left: 0;
+	--el-button-bg-color: transparent;
+	--el-button-text-color: var(--el-color-white);
+	--el-button-border-color: rgba(255, 255, 255, 0.6);
+	--el-button-hover-bg-color: rgba(255, 255, 255, 0.2);
+	--el-button-hover-text-color: var(--el-color-white);
+	--el-button-hover-border-color: var(--el-color-white);
+	--el-button-active-bg-color: rgba(255, 255, 255, 0.3);
+	--el-button-active-text-color: var(--el-color-white);
+	--el-button-active-border-color: var(--el-color-white);
 }
 
 /* 横竖屏切换按钮：纯图标，无文字 */
@@ -795,30 +807,6 @@ onUnmounted(() => {
 	padding: 5px 10px;
 	font-size: 15px;
 	line-height: 1;
-}
-
-@media (max-width: 768px) {
-	.game-header {
-		/* 移动端让按钮区占满整行，便于按比例排布 */
-		display: block;
-	}
-
-	.game-controls {
-		/* 固定 4 列，按钮按比例排布 */
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 6px;
-	}
-
-	/* 顶部菜单按钮收窄（提高选择器权重，覆盖 element-plus 的按钮间距） */
-	.game-controls .button {
-		width: 100%;
-		min-width: 0;
-		margin: 0;
-		padding: 5px 2px;
-		font-size: 11px;
-		white-space: nowrap;
-	}
 }
 
 .game-main {
@@ -857,11 +845,6 @@ onUnmounted(() => {
 		height: auto;
 		min-height: calc(100dvh - var(--app-header-height));
 		padding: 8px;
-	}
-
-	.game-header {
-		padding: 6px;
-		margin-bottom: 6px;
 	}
 
 	/* 移动端：日志/时间/天气占整行置顶，其余分为左右两列 */
