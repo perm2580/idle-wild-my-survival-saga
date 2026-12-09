@@ -84,9 +84,9 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
     <!-- 收缩状态/存档/横竖屏切换按钮：合并到标题栏右侧 -->
     <Teleport to="#app-header-actions">
       <div class="header-mobile-controls">
-        <button class="hbtn" :title="paused ? '继续游戏' : '暂停游戏'" @click="togglePause">{{ paused ? '▶️' : '⏸️' }}</button>
-        <button class="hbtn" title="存档" @click="openSave">💾</button>
-        <button class="hbtn" title="切换到横屏" @click="switchToDesktop">🖥️</button>
+        <button class="header-icon-btn" :title="paused ? '继续游戏' : '暂停游戏'" @click="togglePause">{{ paused ? '▶️' : '⏸️' }}</button>
+        <button class="header-icon-btn" title="存档" @click="openSave">💾</button>
+        <button class="header-icon-btn" title="切换到横屏" @click="switchToDesktop">🖥️</button>
       </div>
     </Teleport>
 
@@ -144,29 +144,12 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 }
 .msb-card { background: rgba(0,0,0,0.1); border-radius: 8px; padding: 6px 8px; }
 
-/* 标题栏右侧的竖屏控制按钮：暂停 / 存档 / 切换横屏 */
+/* 标题栏右侧的竖屏控制按钮：暂停 / 存档 / 切换横屏
+   按钮样式 .header-icon-btn 统一定义在 App.vue 全局块，PC 与手机共用，保证风格一致 */
 .header-mobile-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-.header-mobile-controls .hbtn {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  background: transparent;
-  color: #fff;
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-}
-.header-mobile-controls .hbtn:active {
-  background: rgba(255, 255, 255, 0.2);
+  gap: 6px;
 }
 
 /* 环境信息：高度约为原来的 0.7 倍，左侧天数/时间/昼夜，右侧季节/天气 */

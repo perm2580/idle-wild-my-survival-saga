@@ -717,21 +717,10 @@ onUnmounted(() => {
 			<!-- 控制栏传送到标题栏右侧 -->
 			<Teleport to="#app-header-actions">
 				<div class="header-controls">
-					<el-button class="button" @click="openSaveDrawer" size="small">
-						<el-icon><FolderOpened /></el-icon><span class="btn-text">存档</span>
-					</el-button>
-					<el-button class="button" @click="restartGame" :disabled="gameState !== 'playing'" size="small">
-						<el-icon><Delete /></el-icon><span class="btn-text">删除数据</span>
-					</el-button>
-					<el-button class="button" @click="togglePause" size="small">
-						<el-icon v-if="gameState === 'playing'"><VideoPause /></el-icon>
-						<el-icon v-else><VideoPlay /></el-icon>
-						<span class="btn-text">{{ gameState === 'playing' ? '暂停游戏' : '继续游戏' }}</span>
-					</el-button>
-					<el-button tag="a" target="_blank" href="https://github.com/perm2580/idle-wild-my-survival-saga" class="button" size="small">
-						<el-icon><Link /></el-icon><span class="btn-text">开源地址</span>
-					</el-button>
-					<el-button class="button layout-switch" size="small" title="切换到竖屏" aria-label="切换到竖屏" @click="setLayoutMode(true)">📱</el-button>
+					<button class="header-icon-btn" title="存档" aria-label="存档" @click="openSaveDrawer">💾</button>
+					<button class="header-icon-btn" title="删除数据" aria-label="删除数据" :disabled="gameState !== 'playing'" @click="restartGame">🗑️</button>
+					<button class="header-icon-btn" :title="gameState === 'playing' ? '暂停游戏' : '继续游戏'" :aria-label="gameState === 'playing' ? '暂停游戏' : '继续游戏'" @click="togglePause">{{ gameState === 'playing' ? '⏸️' : '▶️' }}</button>
+					<button class="header-icon-btn" title="切换到竖屏" aria-label="切换到竖屏" @click="setLayoutMode(true)">📱</button>
 				</div>
 			</Teleport>
 			<div class="game-main">
@@ -786,42 +775,12 @@ onUnmounted(() => {
 	color: var(--el-text-color-primary);
 }
 
-/* 标题栏右侧控制栏（由 Teleport 渲染到 App 标题栏） */
+/* 标题栏右侧控制栏（由 Teleport 渲染到 App 标题栏）
+   按钮样式 .header-icon-btn 统一定义在 App.vue 全局块，PC 与手机共用，保证风格一致 */
 .header-controls {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-}
-
-.header-controls .button {
-	margin-left: 0;
-	--el-button-bg-color: transparent;
-	--el-button-text-color: var(--el-color-white);
-	--el-button-border-color: rgba(255, 255, 255, 0.6);
-	--el-button-hover-bg-color: rgba(255, 255, 255, 0.2);
-	--el-button-hover-text-color: var(--el-color-white);
-	--el-button-hover-border-color: var(--el-color-white);
-	--el-button-active-bg-color: rgba(255, 255, 255, 0.3);
-	--el-button-active-text-color: var(--el-color-white);
-	--el-button-active-border-color: var(--el-color-white);
-}
-
-/* 横竖屏切换按钮：纯图标，无文字 */
-.layout-switch {
-	padding: 5px 10px;
-	font-size: 15px;
-	line-height: 1;
-}
-
-/* 窄屏时标题栏控制按钮只保留图标，避免挤压标题 */
-@media (max-width: 1080px) {
-	.header-controls .btn-text {
-		display: none;
-	}
-
-	.header-controls .button {
-		padding: 5px 7px;
-	}
 }
 
 .game-main {

@@ -138,11 +138,50 @@ body {
   height: var(--app-header-height);
   display: flex;
   align-items: center;
+  gap: 6px;
+}
+
+/* 标题栏控制按钮：PC 与手机共用同一套“磨砂圆形图标”样式，风格完全一致。
+   放在全局块中（节点位于 Vue 树外），保证两端渲染一致。 */
+#app-header-actions .header-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 20px; /* PC 图标放大 */
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+#app-header-actions .header-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+#app-header-actions .header-icon-btn:active {
+  background: rgba(255, 255, 255, 0.36);
+  transform: scale(0.94);
+}
+#app-header-actions .header-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 @media (max-width: 768px) {
   #app-header-actions.header-actions {
     right: 10px;
+  }
+  /* 手机端按钮略小，避免挤压标题 */
+  #app-header-actions .header-icon-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 17px;
   }
 }
 </style>
