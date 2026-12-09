@@ -4,16 +4,14 @@ import { useGameStore } from '../stores/gameStore'
 
 const gameStore = useGameStore()
 
-const emit = defineEmits(['save'])
+const emit = defineEmits(['save', 'layout'])
 
 // ====== Card 1: 设置栏 ======
 const paused = computed(() => gameStore.gameState === 'paused')
 const togglePause = () => gameStore.togglePause?.() || (gameStore.gameState = gameStore.gameState === 'paused' ? 'playing' : 'paused')
 const openSave = () => emit('save')
 // 竖屏切回横屏（仅图标，不显示文字）
-const switchToDesktop = () => {
-  gameStore.settings = { ...gameStore.settings, layoutMobile: false }
-}
+const switchToDesktop = () => emit('layout', false)
 
 // 数值统一取整，避免出现 98.39999999 这类小数
 const num = (v, mode = 'ceil') => {
@@ -103,21 +101,19 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
       </div>
     </div>
 
-    <!-- Card 3: 人物信息 -->
+    <!-- Card 3: 人物信息（经验 20% / 健康 40% / 体力 40%，同一行） -->
     <div class="msb-card c-char">
-      <div class="char-bars">
-        <div class="bar-col">
-          <div class="bar-row"><span>❤️</span><span class="val">{{ hp }}/{{ hpMax }}</span></div>
-          <div class="bar-bg"><div class="bar-fill hp" :style="{width: hpPct+'%'}"></div></div>
-        </div>
-        <div class="bar-col">
-          <div class="bar-row"><span>⚡</span><span class="val">{{ ep }}/{{ epMax }}</span></div>
-          <div class="bar-bg"><div class="bar-fill ep" :style="{width: epPct+'%'}"></div></div>
-        </div>
-      </div>
       <div class="bar-col xp-col">
         <div class="bar-row"><span>✨Lv.{{ level }}</span><span class="val">{{ exp }}/{{ expNext }}</span></div>
         <div class="bar-bg"><div class="bar-fill xp" :style="{width: expPct+'%'}"></div></div>
+      </div>
+      <div class="bar-col">
+        <div class="bar-row"><span>❤️</span><span class="val">{{ hp }}/{{ hpMax }}</span></div>
+        <div class="bar-bg"><div class="bar-fill hp" :style="{width: hpPct+'%'}"></div></div>
+      </div>
+      <div class="bar-col">
+        <div class="bar-row"><span>⚡</span><span class="val">{{ ep }}/{{ epMax }}</span></div>
+        <div class="bar-bg"><div class="bar-fill ep" :style="{width: epPct+'%'}"></div></div>
       </div>
     </div>
 
@@ -156,25 +152,23 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 .c-set .btn:active { transform: scale(0.97); }
 .c-set .icon-btn { flex: 0 0 42px; padding: 4px 0; font-size: 15px; line-height: 1.2; }
 
-/* 环境信息：高度约为原来的 1.5 倍，左侧天数/时间/昼夜，右侧季节/天气 */
+/* 环境信息：高度约为原来的 0.7 倍，左侧天数/时间/昼夜，右侧季节/天气 */
 .c-env {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 10px; min-height: 42px; padding: 6px 8px; font-size: 11px;
+  gap: 10px; min-height: 30px; padding: 3px 8px; font-size: 11px;
 }
 .c-env .env-left,
 .c-env .env-right { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
 .c-env .env-right { justify-content: flex-end; }
 .c-env .day { font-size: 12px; font-weight: 700; flex-shrink: 0; }
 .c-env .clock { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; flex-shrink: 0; }
-.c-env .phase { background: rgba(255,255,255,0.22); padding: 3px 7px; border-radius: 10px; font-size: 11px; flex-shrink: 0; white-space: nowrap; }
+.c-env .phase { background: rgba(255,255,255,0.22); padding: 1px 6px; border-radius: 10px; font-size: 11px; flex-shrink: 0; white-space: nowrap; }
 .c-env .phase.day { background: #ffa502; }
 .c-env .phase.night { background: #7052c8; }
-.c-env .weather { background: rgba(255,255,255,0.15); padding: 3px 7px; border-radius: 10px; font-size: 11px; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-env .weather { background: rgba(255,255,255,0.15); padding: 1px 6px; border-radius: 10px; font-size: 11px; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 人物信息：上排健康/体力，下排经验条（宽度为血量框的一半） */
-.c-char { display: flex; flex-direction: column; gap: 5px; }
-.c-char .char-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.c-char .xp-col { width: 25%; }
+/* 人物信息：经验 / 健康 / 体力保持一行，宽度比例 20% / 40% / 40% */
+.c-char { display: grid; grid-template-columns: 20% 40% 40%; gap: 6px; align-items: center; }
 .c-char .xp-col .bar-row { font-size: 9px; gap: 2px; white-space: nowrap; }
 .bar-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bar-row { font-size: 11px; display: flex; align-items: center; gap: 3px; }

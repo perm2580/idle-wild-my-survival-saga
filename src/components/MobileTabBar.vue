@@ -85,7 +85,8 @@ watch(() => props.modelValue, (k) => {
 
 <style scoped>
 .mtb {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #fff;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  background: var(--el-bg-color-overlay);
   box-shadow: 0 -2px 8px rgba(0,0,0,0.08); height: 62px;
   display: flex; align-items: stretch;
 }
@@ -107,10 +108,10 @@ watch(() => props.modelValue, (k) => {
 .tab {
   flex: 0 0 auto; scroll-snap-align: start;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 1px; padding: 4px 10px; font-size: 10px; color: #909399;
+  gap: 1px; padding: 4px 10px; font-size: 10px; color: var(--el-text-color-secondary);
   cursor: pointer; transition: color 0.15s;
   border: none; background: none; height: 50px; border-radius: 6px;
 }
 .tab .icon { font-size: 20px; line-height: 1; }
-.tab.active { color: #409eff; background: #ecf5ff; font-weight: 600; }
+.tab.active { color: var(--el-color-primary); background: var(--el-color-primary-light-9); font-weight: 600; }
 </style>
