@@ -5,6 +5,9 @@ import { ElMessage } from 'element-plus'
 
 const gameStore = useGameStore()
 
+// 是否处于竖屏布局（需要把浮窗按钮抬到 Tab 栏上方）
+defineProps({ mobile: { type: Boolean, default: false } })
+
 // 修改器是否打开
 const visible = ref(false)
 // 当前标签页
@@ -154,7 +157,7 @@ const applyAndSave = () => {
 <template>
 	<div class="modifier">
 		<el-tooltip content="游戏修改器" placement="left">
-			<el-button class="modifier-fab" type="warning" circle size="large" @click="visible = true">
+			<el-button class="modifier-fab" :class="{ 'mobile-fab': mobile }" type="warning" circle size="large" @click="visible = true">
 				<el-icon>
 					<MagicStick />
 				</el-icon>
@@ -319,10 +322,24 @@ const applyAndSave = () => {
 <style scoped>
 .modifier-fab {
 	position: fixed;
-	right: 24px;
+	right: 10px;
 	bottom: 24px;
 	z-index: 2000;
+	/* 尺寸为原按钮的 0.75 倍 */
+	width: 30px !important;
+	height: 30px !important;
+	padding: 0 !important;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.modifier-fab :deep(.el-icon) {
+	font-size: 15px;
+}
+
+/* 竖屏：抬到 Tab 栏（62px）上方，避免遮挡 */
+.modifier-fab.mobile-fab {
+	right: 6px;
+	bottom: 74px;
 }
 
 .modifier-tip {
