@@ -124,7 +124,7 @@ const logs = computed(() => gameStore.eventLog || [])
 
 /* 速率卡片 */
 .rate-card {
-  background: #fff;
+  background: var(--el-bg-color-overlay);
   border-radius: 10px;
   padding: 10px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
@@ -135,13 +135,13 @@ const logs = computed(() => gameStore.eventLog || [])
   justify-content: space-between;
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: var(--el-text-color-primary);
   margin-bottom: 8px;
 }
 .rate-hint {
   font-size: 10px;
   font-weight: 400;
-  color: #909399;
+  color: var(--el-text-color-secondary);
 }
 .rate-grid {
   display: grid;
@@ -153,8 +153,8 @@ const logs = computed(() => gameStore.eventLog || [])
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: #606266;
-  background: #f7f9fc;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color-light);
   border-radius: 6px;
   padding: 4px 7px;
   min-width: 0;
@@ -167,13 +167,13 @@ const logs = computed(() => gameStore.eventLog || [])
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.rv.up { color: #67c23a; }
-.rv.down { color: #f56c6c; }
-.rv.flat { color: #909399; }
+.rv.up { color: var(--el-color-success); }
+.rv.down { color: var(--el-color-danger); }
+.rv.flat { color: var(--el-text-color-secondary); }
 
 /* 完整日志 */
 .full-log {
-  background: #fff;
+  background: var(--el-bg-color-overlay);
   border-radius: 10px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   overflow: hidden;
@@ -182,8 +182,8 @@ const logs = computed(() => gameStore.eventLog || [])
   padding: 10px 12px;
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
-  border-bottom: 1px solid #f0f2f5;
+  color: var(--el-text-color-primary);
+  border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .log-list {
   max-height: 52vh;
@@ -194,28 +194,28 @@ const logs = computed(() => gameStore.eventLog || [])
   padding: 16px 0;
   text-align: center;
   font-size: 12px;
-  color: #909399;
+  color: var(--el-text-color-secondary);
 }
 .log-item {
   display: flex;
   align-items: baseline;
   gap: 6px;
   padding: 6px 0;
-  border-bottom: 1px solid #f5f7fa;
+  border-bottom: 1px solid var(--el-border-color-lighter);
   font-size: 12px;
   line-height: 1.5;
 }
 .log-item:last-child { border-bottom: none; }
 .log-time {
   flex: none;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .log-text {
   flex: 1;
   min-width: 0;
-  color: #303133;
+  color: var(--el-text-color-primary);
   word-break: break-word;
 }
 </style>
