@@ -178,7 +178,7 @@ const skipLegacyMigration = () => {
   legacyVisible.value = false
 }
 
-defineExpose({ openLegacyDialog })
+defineExpose({ openLegacyDialog, openDrawer })
 </script>
 
 <template>

@@ -49,9 +49,6 @@ const openOriginal = () => {
     <main class="app-main">
       <GameInterface />
     </main>
-    <footer class="app-footer">
-      <p>{{ gameName }}（作弊器版） &copy; 2026</p>
-    </footer>
 
     <el-dialog v-model="showAbout" title="关于" :width="aboutWidth" top="8vh" append-to-body class="about-dialog">
       <div class="about-body">
@@ -69,6 +66,10 @@ const openOriginal = () => {
         <p class="about-line">修改内容：新增游戏修改器、主动操作与时间流速双倍速控制、移动端自适应等。</p>
         <p class="about-line">修改日期：{{ modifyDate }}</p>
         <p class="about-line">修改助力：感谢 {{ aiAssistant }}（AI 编程助手）与模型 {{ aiModel }} 协助完成本次修改。</p>
+        <p class="about-line about-tip">
+          {{ gameName }}（作弊器版） &copy; 2026。本版本为个人修改版，仅供学习与交流使用，请勿用于商业用途；
+          游戏存档默认保存在部署服务器的挂载目录中。
+        </p>
       </div>
       <template #footer>
         <el-button type="primary" @click="openOriginal">原版</el-button>
@@ -197,12 +198,12 @@ body {
   margin-top: var(--app-header-height);
 }
 
-.app-footer {
-  text-align: center;
-  padding: 10px;
-  font-size: 0.8rem;
-  background-color: var(--el-bg-color);
+.about-tip {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--el-border-color-lighter);
   color: var(--el-text-color-secondary);
+  font-size: 0.82rem;
 }
 
 @media (max-width: 768px) {
