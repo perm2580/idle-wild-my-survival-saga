@@ -31,20 +31,28 @@ const gameState = computed(() => gameStore.gameState)
 // 中央面板标签页（PC 与移动端 TabBar 共用）
 const centerPanelTab = ref('activity')
 
-// 移动端响应式判断（< 768px 或用户明确设置 layoutMobile）
+// 移动端自动识别：窄屏或移动 UA 自动使用竖屏；手动切换仅在本次会话生效
+const viewportNarrow = ref(window.innerWidth < 768)
+const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(navigator.userAgent)
+const layoutOverride = ref(null)
 const isMobile = computed(() => {
-	const forced = gameStore.settings?.layoutMobile
-	if (forced === true || forced === false) return forced
-	return window.innerWidth < 768
+  if (layoutOverride.value !== null) return layoutOverride.value
+  return viewportNarrow.value || isMobileUA
 })
 
-// 切换横竖屏布局（true = 竖屏，false = 横屏）
+// 切换横竖屏布局（true = 竖屏，false = 横屏），仅本次会话生效
 const setLayoutMode = (mobile) => {
-	gameStore.settings = { ...gameStore.settings, layoutMobile: mobile }
+  layoutOverride.value = mobile
 }
 
-// 竖屏下打开存档抽屉
-const openMobileSave = () => saveManagerRef.value?.openDrawer?.()
+// 视口宽度跨过断点或设备横竖屏变化时，恢复自动识别
+const onViewportResize = () => {
+  viewportNarrow.value = window.innerWidth < 768
+  layoutOverride.value = null
+}
+
+// 打开存档抽屉（竖屏顶栏、横屏控制栏共用）
+const openSaveDrawer = () => saveManagerRef.value?.openDrawer?.()
 
 // 竖屏设置页可选的时间流速档位
 const mobileSpeedOptions = [1, 2, 5, 10, 20]
@@ -552,6 +560,8 @@ const startGameTimer = () => {
 // 初始化游戏：优先恢复 auto 档，其次提示迁移旧存档，最后开新档
 const initGame = async () => {
 	const loaded = await gameStore.loadGame()
+	// 兼容旧存档中持久化的布局选择，布局改为自动识别
+	if (gameStore.settings && 'layoutMobile' in gameStore.settings) delete gameStore.settings.layoutMobile
 	if (loaded) {
 		ElMessage.success('已恢复上次进度')
 	} else if (gameStore.hasLegacySave()) {
@@ -577,16 +587,6 @@ const restartGame = () => {
 		ElMessage.success('游戏已重新开始')
 		startGameTimer()
 	}).catch(() => { })
-}
-
-// 保存到当前档位
-const saveGame = async () => {
-	try {
-		await gameStore.saveSlot(gameStore.currentSlot)
-		ElMessage.success(`已保存到档位 ${gameStore.currentSlot}`)
-	} catch (error) {
-		ElMessage.error(`保存失败：${error.message}`)
-	}
 }
 
 // 暂停/继续游戏
@@ -627,6 +627,8 @@ const handleBeforeUnload = () => {
 onMounted(() => {
 	applyColorScheme(colorScheme.matches)
 	colorScheme.addEventListener('change', onColorSchemeChange)
+	window.addEventListener('resize', onViewportResize)
+	window.addEventListener('orientationchange', onViewportResize)
 	initGame()
 	window.addEventListener('beforeunload', handleBeforeUnload)
 })
@@ -635,6 +637,8 @@ onMounted(() => {
 onUnmounted(() => {
 	if (gameTimerId.value) clearInterval(gameTimerId.value)
 	colorScheme.removeEventListener('change', onColorSchemeChange)
+	window.removeEventListener('resize', onViewportResize)
+	window.removeEventListener('orientationchange', onViewportResize)
 	window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 </script>
@@ -644,7 +648,7 @@ onUnmounted(() => {
 
 		<!-- ========== 移动端（v6 设计稿） ========== -->
 		<template v-if="isMobile">
-			<MobileStickyBar @save="openMobileSave" />
+			<MobileStickyBar @save="openSaveDrawer" @layout="setLayoutMode" />
 			<div class="mobile-scroll">
 				<div class="panel mob-event-log">
 					<div class="panel-head">📜 事件日志</div>
@@ -684,7 +688,7 @@ onUnmounted(() => {
 				</div>
 				<div class="panel mob-tab-panel" v-else-if="centerPanelTab === 'settings'">
 					<div class="panel-head">⚙️ 设置</div>
-					<div style="padding:12px;font-size:13px;color:#606266;line-height:1.8">
+					<div style="padding:12px;font-size:13px;color:var(--el-text-color-regular);line-height:1.8">
 						<div>💾 当前档位：{{ gameStore.currentSlot }} （点击顶部「存档」按钮管理）</div>
 						<div style="margin-top:4px;display:flex;align-items:center;gap:6px">
 							<span>🎮 时间流速：</span>
@@ -713,19 +717,19 @@ onUnmounted(() => {
 			<!-- 控制栏传送到标题栏右侧 -->
 			<Teleport to="#app-header-actions">
 				<div class="header-controls">
-					<el-button class="button" @click="saveGame" :disabled="gameState !== 'playing'" size="small">
-						<el-icon><MessageBox /></el-icon>保存数据
+					<el-button class="button" @click="openSaveDrawer" size="small">
+						<el-icon><FolderOpened /></el-icon><span class="btn-text">存档</span>
 					</el-button>
 					<el-button class="button" @click="restartGame" :disabled="gameState !== 'playing'" size="small">
-						<el-icon><Delete /></el-icon>删除数据
+						<el-icon><Delete /></el-icon><span class="btn-text">删除数据</span>
 					</el-button>
 					<el-button class="button" @click="togglePause" size="small">
 						<el-icon v-if="gameState === 'playing'"><VideoPause /></el-icon>
 						<el-icon v-else><VideoPlay /></el-icon>
-						{{ gameState === 'playing' ? '暂停游戏' : '继续游戏' }}
+						<span class="btn-text">{{ gameState === 'playing' ? '暂停游戏' : '继续游戏' }}</span>
 					</el-button>
 					<el-button tag="a" target="_blank" href="https://github.com/perm2580/idle-wild-my-survival-saga" class="button" size="small">
-						<el-icon><Link /></el-icon>开源地址
+						<el-icon><Link /></el-icon><span class="btn-text">开源地址</span>
 					</el-button>
 					<el-button class="button layout-switch" size="small" title="切换到竖屏" aria-label="切换到竖屏" @click="setLayoutMode(true)">📱</el-button>
 				</div>
@@ -807,6 +811,17 @@ onUnmounted(() => {
 	padding: 5px 10px;
 	font-size: 15px;
 	line-height: 1;
+}
+
+/* 窄屏时标题栏控制按钮只保留图标，避免挤压标题 */
+@media (max-width: 1080px) {
+	.header-controls .btn-text {
+		display: none;
+	}
+
+	.header-controls .button {
+		padding: 5px 7px;
+	}
 }
 
 .game-main {
@@ -951,7 +966,7 @@ onUnmounted(() => {
 	min-height: 0;
 	padding: 0;
 	overflow: hidden;
-	background: #f5f7fa;
+	background: var(--el-bg-color-page);
 }
 .game-container.mobile-layout .mobile-scroll {
 	flex: 1;
@@ -961,7 +976,7 @@ onUnmounted(() => {
 	padding: 0 0 70px;
 }
 .game-container.mobile-layout .panel {
-	background: #fff;
+	background: var(--el-bg-color-overlay);
 	margin: 8px;
 	border-radius: 10px;
 	box-shadow: 0 1px 4px rgba(0,0,0,0.06);
@@ -969,12 +984,31 @@ onUnmounted(() => {
 }
 .game-container.mobile-layout .panel-head {
 	display: flex; align-items: center; justify-content: space-between;
-	padding: 10px 12px; font-size: 13px; font-weight: 600; color: #303133;
-	border-bottom: 1px solid #f0f2f5;
+	padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--el-text-color-primary);
+	border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .game-container.mobile-layout :deep(.event-log-panel) {
 	padding: 0; box-shadow: none;
 }
 .game-container.mobile-layout .mob-event-log { margin-top: 6px; }
 .game-container.mobile-layout .mob-tab-panel { margin-bottom: 8px; }
+
+/* 技能分支切换按钮：禁止标签换行（「研究」等两字标签不再折行） */
+:deep(.skill-branches) {
+	overflow-x: auto;
+}
+:deep(.skill-branches .el-radio-group) {
+	display: flex;
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+:deep(.skill-branches .el-radio-button) {
+	flex: 0 0 auto;
+}
+:deep(.skill-branches .el-radio-button__inner) {
+	white-space: nowrap;
+	word-break: keep-all;
+	padding: 8px 10px;
+	font-size: 13px;
+}
 </style>
