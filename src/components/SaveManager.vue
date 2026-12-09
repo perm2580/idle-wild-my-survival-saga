@@ -17,8 +17,8 @@ const legacySlot = ref('1')
 const currentSlot = computed(() => gameStore.currentSlot)
 const serverOnline = computed(() => gameStore.serverOnline)
 
-// 抽屉宽度：移动端占九成，桌面固定 420px
-const drawerSize = computed(() => (window.innerWidth < 768 ? '90%' : '420px'))
+// 抽屉宽度：移动端占八成，桌面固定 360px
+const drawerSize = computed(() => (window.innerWidth < 768 ? '82%' : '360px'))
 
 const refresh = async () => {
   loading.value = true
@@ -183,14 +183,6 @@ defineExpose({ openLegacyDialog, openDrawer })
 
 <template>
   <div class="save-manager">
-    <!-- 页面边缘入口 -->
-    <button class="edge-trigger" type="button" title="更多" @click="openDrawer">
-      <el-icon>
-        <MoreFilled />
-      </el-icon>
-      <span>更多</span>
-    </button>
-
     <!-- 存档管理抽屉 -->
     <el-drawer v-model="drawerVisible" :size="drawerSize" direction="rtl" :close-on-click-modal="true">
       <template #header>
@@ -247,7 +239,7 @@ defineExpose({ openLegacyDialog, openDrawer })
     </el-drawer>
 
     <!-- 旧存档迁移弹窗 -->
-    <el-dialog v-model="legacyVisible" title="发现旧版存档" width="92%" top="12vh" append-to-body>
+    <el-dialog v-model="legacyVisible" title="发现旧版存档" width="86%" top="12vh" append-to-body>
       <p class="legacy-tip">
         检测到浏览器里还有旧版单档存档。是否将它导入到一个档位？导入后会自动读取，原数据仍保留作为备份。
       </p>
@@ -263,36 +255,6 @@ defineExpose({ openLegacyDialog, openDrawer })
 </template>
 
 <style scoped>
-.edge-trigger {
-  position: fixed;
-  right: 0;
-  top: 45%;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 10px 6px;
-  border: none;
-  border-radius: 8px 0 0 8px;
-  background-color: var(--el-color-primary);
-  color: var(--el-color-white);
-  cursor: pointer;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
-  font-size: 12px;
-  line-height: 1.1;
-  writing-mode: vertical-rl;
-}
-
-.edge-trigger .el-icon {
-  writing-mode: horizontal-tb;
-  font-size: 16px;
-}
-
-.edge-trigger:hover {
-  background-color: var(--el-color-primary-light-3);
-}
-
 .drawer-header {
   display: flex;
   align-items: center;
