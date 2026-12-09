@@ -13,7 +13,7 @@ const originalRepo = 'https://github.com/setube/idle-wild-my-survival-saga'
 const licenseName = '知识共享署名-非商业性使用 4.0 国际许可协议（CC BY-NC 4.0）'
 const licenseUrl = 'https://creativecommons.org/licenses/by-nc/4.0/'
 const initialModifyDate = '2026-09-23'
-const modifyHistory = ['2026-09-23', '2026-12-09']
+const modifyDate = '2026-12-09'
 const repoUrl = 'https://github.com/perm2580/idle-wild-my-survival-saga'
 const aiAssistant = 'TRAE'
 const aiModel = 'DeepSeek-V4.1-Flash'
@@ -28,11 +28,6 @@ onUnmounted(() => window.removeEventListener('resize', onViewportResize))
 
 // 手机端占满可用宽度，桌面端固定 520px
 const aboutWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '520px'))
-
-// 新标签页打开原版地址
-const openOriginal = () => {
-  window.open(originalRepo, '_blank', 'noopener,noreferrer')
-}
 </script>
 
 <template>
@@ -46,7 +41,7 @@ const openOriginal = () => {
           <span>关于</span>
         </el-button>
         <h1>{{ gameName }}</h1>
-        <!-- 横屏控制栏由 GameInterface 传送至此，保持标题左对齐、控制栏右对齐 -->
+        <!-- 游戏控制栏由 GameInterface（横屏）/ MobileStickyBar（竖屏）传送至此，右对齐 -->
         <div id="app-header-actions" class="header-actions"></div>
       </div>
     </header>
@@ -69,7 +64,7 @@ const openOriginal = () => {
         </p>
         <p class="about-line">修改内容：新增游戏修改器、主动操作与时间流速双倍速控制、移动端自适应等。</p>
         <p class="about-line">初改日期：{{ initialModifyDate }}</p>
-        <p class="about-line">修改记录：{{ modifyHistory.join('、') }}</p>
+        <p class="about-line">修改日期：{{ modifyDate }}</p>
         <p class="about-line">
           本仓库地址：<a :href="repoUrl" target="_blank" rel="noopener noreferrer">{{ repoUrl }}</a>
         </p>
@@ -79,9 +74,6 @@ const openOriginal = () => {
           游戏存档默认保存在部署服务器的挂载目录中。
         </p>
       </div>
-      <template #footer>
-        <el-button type="primary" @click="openOriginal">原版</el-button>
-      </template>
     </el-dialog>
   </div>
 </template>
@@ -158,6 +150,7 @@ body {
   align-items: center;
   gap: 12px;
   height: 100%;
+  min-width: 0;
   padding: 0 20px;
   box-sizing: border-box;
   color: var(--el-color-white)
@@ -167,6 +160,10 @@ body {
   margin: 0;
   font-size: 1.5rem;
   line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 标题栏右侧控制栏容器（内部按钮由 GameInterface 传送渲染） */
@@ -223,12 +220,16 @@ body {
 
 @media (max-width: 768px) {
   .app-logo {
-    padding: 0 12px;
-    gap: 8px;
+    padding: 0 10px;
+    gap: 6px;
   }
 
   .app-logo h1 {
-    font-size: 1.2rem;
+    font-size: 1.05rem;
+  }
+
+  .header-actions {
+    flex: none;
   }
 }
 </style>

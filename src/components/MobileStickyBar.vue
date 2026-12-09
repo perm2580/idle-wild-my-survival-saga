@@ -81,12 +81,14 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 <template>
   <div class="msb">
 
-    <!-- Card 1: 设置栏 -->
-    <div class="msb-card c-set">
-      <button class="btn" @click="togglePause">{{ paused ? '▶️继续' : '⏸️暂停' }}</button>
-      <button class="btn save" @click="openSave">💾存档</button>
-      <button class="btn icon-btn" @click="switchToDesktop" title="切换到横屏" aria-label="切换到横屏">🖥️</button>
-    </div>
+    <!-- 收缩状态/存档/横竖屏切换按钮：合并到标题栏右侧 -->
+    <Teleport to="#app-header-actions">
+      <div class="header-mobile-controls">
+        <button class="hbtn" :title="paused ? '继续游戏' : '暂停游戏'" @click="togglePause">{{ paused ? '▶️' : '⏸️' }}</button>
+        <button class="hbtn" title="存档" @click="openSave">💾</button>
+        <button class="hbtn" title="切换到横屏" @click="switchToDesktop">🖥️</button>
+      </div>
+    </Teleport>
 
     <!-- Card 2: 环境信息 -->
     <div class="msb-card c-env">
@@ -101,7 +103,7 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
       </div>
     </div>
 
-    <!-- Card 3: 人物信息（经验 20% / 健康 40% / 体力 40%，同一行） -->
+    <!-- Card 3: 人物信息（经验 / 健康 / 体力，同一行等宽） -->
     <div class="msb-card c-char">
       <div class="bar-col xp-col">
         <div class="bar-row"><span>✨Lv.{{ level }}</span><span class="val">{{ exp }}/{{ expNext }}</span></div>
@@ -142,15 +144,30 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 }
 .msb-card { background: rgba(0,0,0,0.1); border-radius: 8px; padding: 6px 8px; }
 
-/* 设置栏 */
-.c-set { display: flex; gap: 5px; }
-.c-set .btn {
-  flex: 1; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.25);
-  color: #fff; padding: 5px 8px; font-size: 12px; border-radius: 10px; cursor: pointer;
-  line-height: 1.1; white-space: nowrap; font-weight: 500;
+/* 标题栏右侧的竖屏控制按钮：暂停 / 存档 / 切换横屏 */
+.header-mobile-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
-.c-set .btn:active { transform: scale(0.97); }
-.c-set .icon-btn { flex: 0 0 42px; padding: 4px 0; font-size: 15px; line-height: 1.2; }
+.header-mobile-controls .hbtn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.header-mobile-controls .hbtn:active {
+  background: rgba(255, 255, 255, 0.2);
+}
 
 /* 环境信息：高度约为原来的 0.7 倍，左侧天数/时间/昼夜，右侧季节/天气 */
 .c-env {
@@ -167,9 +184,9 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 .c-env .phase.night { background: #7052c8; }
 .c-env .weather { background: rgba(255,255,255,0.15); padding: 1px 6px; border-radius: 10px; font-size: 11px; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 人物信息：经验 / 健康 / 体力保持一行，宽度比例 20% / 40% / 40% */
-.c-char { display: grid; grid-template-columns: 20% 40% 40%; gap: 6px; align-items: center; }
-.c-char .xp-col .bar-row { font-size: 9px; gap: 2px; white-space: nowrap; }
+/* 人物信息：经验 / 健康 / 体力保持一行，三栏等宽自适应 */
+.c-char { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: center; }
+.c-char .xp-col .bar-row { font-size: 10px; gap: 2px; white-space: nowrap; }
 .bar-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bar-row { font-size: 11px; display: flex; align-items: center; gap: 3px; }
 .bar-row .val { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 11px; opacity: 0.95; }
