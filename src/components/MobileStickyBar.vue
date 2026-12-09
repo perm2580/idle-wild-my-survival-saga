@@ -63,6 +63,7 @@ const ep = computed(() => num(player.value.energy, 'round'))
 const epMax = computed(() => num(player.value.maxEnergy, 'round'))
 const hpPct = computed(() => Math.max(0, Math.min(100, (hp.value / hpMax.value) * 100)))
 const epPct = computed(() => Math.max(0, Math.min(100, (ep.value / epMax.value) * 100)))
+const expPct = computed(() => Math.max(0, Math.min(100, (exp.value / expNext.value) * 100)))
 
 // ====== Card 4: 资源卡 ======
 const resOrder = ['food', 'water', 'wood', 'stone', 'metal', 'herb', 'medicine', 'tools', 'parts', 'fuel']
@@ -91,37 +92,43 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 
     <!-- Card 2: 环境信息 -->
     <div class="msb-card c-env">
-      <span class="day">📅第{{ day }}天</span>
-      <span class="clock">⏰{{ timeStr }}</span>
-      <span class="phase" :class="phase.cls">{{ phase.icon }}{{ phase.text }}</span>
-      <span class="phase">{{ seasonIcon }}{{ seasonName }}</span>
-      <span class="weather">{{ weatherIcons[gameStore.weather?.current] || '🌤️' }}{{ weatherNames[gameStore.weather?.current] || '晴朗' }}{{ weatherEffBonus ? '·'+weatherEffBonus : '' }}</span>
+      <div class="env-left">
+        <span class="day">📅第{{ day }}天</span>
+        <span class="clock">⏰{{ timeStr }}</span>
+        <span class="phase" :class="phase.cls">{{ phase.icon }}{{ phase.text }}</span>
+      </div>
+      <div class="env-right">
+        <span class="phase">{{ seasonIcon }}{{ seasonName }}</span>
+        <span class="weather">{{ weatherIcons[gameStore.weather?.current] || '🌤️' }}{{ weatherNames[gameStore.weather?.current] || '晴朗' }}{{ weatherEffBonus ? '·'+weatherEffBonus : '' }}</span>
+      </div>
     </div>
 
     <!-- Card 3: 人物信息 -->
     <div class="msb-card c-char">
-      <div class="lvxp">
-        <div class="lvl">Lv.{{ level }}</div>
-        <div class="xp">XP {{ exp }}/{{ expNext }}</div>
+      <div class="char-bars">
+        <div class="bar-col">
+          <div class="bar-row"><span>❤️</span><span class="val">{{ hp }}/{{ hpMax }}</span></div>
+          <div class="bar-bg"><div class="bar-fill hp" :style="{width: hpPct+'%'}"></div></div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-row"><span>⚡</span><span class="val">{{ ep }}/{{ epMax }}</span></div>
+          <div class="bar-bg"><div class="bar-fill ep" :style="{width: epPct+'%'}"></div></div>
+        </div>
       </div>
-      <div class="bar-col">
-        <div class="bar-row"><span>❤️</span><span class="val">{{ hp }}/{{ hpMax }}</span></div>
-        <div class="bar-bg"><div class="bar-fill hp" :style="{width: hpPct+'%'}"></div></div>
-      </div>
-      <div class="bar-col">
-        <div class="bar-row"><span>⚡</span><span class="val">{{ ep }}/{{ epMax }}</span></div>
-        <div class="bar-bg"><div class="bar-fill ep" :style="{width: epPct+'%'}"></div></div>
+      <div class="bar-col xp-col">
+        <div class="bar-row"><span>✨Lv.{{ level }}</span><span class="val">{{ exp }}/{{ expNext }}</span></div>
+        <div class="bar-bg"><div class="bar-fill xp" :style="{width: expPct+'%'}"></div></div>
       </div>
     </div>
 
-    <!-- Card 4: 资源卡（图标左对齐 + 右侧小号文字） -->
+    <!-- Card 4: 资源卡（图标左对齐 + 右侧小字：名称在上、数值在下） -->
     <div class="msb-card c-res">
       <div class="sres" v-for="r in resItems" :key="r.key">
         <div class="sres-row">
           <span class="si">{{ r.emoji }}</span>
           <span class="st">
-            <span class="sv">{{ r.val }}/{{ r.max }}</span>
             <span class="sn">{{ r.name }}</span>
+            <span class="sv">{{ r.val }}/{{ r.max }}</span>
           </span>
         </div>
         <div class="bar"><div class="fill" :style="{width: resPct(r).toFixed(0)+'%'}"></div></div>
@@ -149,27 +156,34 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 .c-set .btn:active { transform: scale(0.97); }
 .c-set .icon-btn { flex: 0 0 42px; padding: 4px 0; font-size: 15px; line-height: 1.2; }
 
-/* 环境信息 */
-.c-env { display: flex; flex-wrap: nowrap; gap: 5px; font-size: 11px; align-items: center; }
+/* 环境信息：高度约为原来的 1.5 倍，左侧天数/时间/昼夜，右侧季节/天气 */
+.c-env {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; min-height: 42px; padding: 6px 8px; font-size: 11px;
+}
+.c-env .env-left,
+.c-env .env-right { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
+.c-env .env-right { justify-content: flex-end; }
 .c-env .day { font-size: 12px; font-weight: 700; flex-shrink: 0; }
 .c-env .clock { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; flex-shrink: 0; }
-.c-env .phase { background: rgba(255,255,255,0.22); padding: 2px 7px; border-radius: 10px; font-size: 11px; flex-shrink: 0; }
+.c-env .phase { background: rgba(255,255,255,0.22); padding: 3px 7px; border-radius: 10px; font-size: 11px; flex-shrink: 0; white-space: nowrap; }
 .c-env .phase.day { background: #ffa502; }
 .c-env .phase.night { background: #7052c8; }
-.c-env .weather { background: rgba(255,255,255,0.15); padding: 2px 7px; border-radius: 10px; font-size: 11px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-env .weather { background: rgba(255,255,255,0.15); padding: 3px 7px; border-radius: 10px; font-size: 11px; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 人物信息 */
-.c-char { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; align-items: center; }
-.lvxp { background: rgba(255,255,255,0.2); border-radius: 4px; padding: 3px 7px; font-size: 11px; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.lvxp .lvl { font-weight: 700; font-size: 12px; }
-.lvxp .xp { opacity: 0.9; }
-.bar-col { display: flex; flex-direction: column; gap: 2px; }
+/* 人物信息：上排健康/体力，下排经验条（宽度为血量框的一半） */
+.c-char { display: flex; flex-direction: column; gap: 5px; }
+.c-char .char-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.c-char .xp-col { width: 25%; }
+.c-char .xp-col .bar-row { font-size: 9px; gap: 2px; white-space: nowrap; }
+.bar-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bar-row { font-size: 11px; display: flex; align-items: center; gap: 3px; }
 .bar-row .val { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 11px; opacity: 0.95; }
 .bar-bg { background: rgba(255,255,255,0.22); height: 6px; border-radius: 3px; overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 3px; }
 .bar-fill.hp { background: linear-gradient(90deg, #ff7575, #ff4757); }
 .bar-fill.ep { background: linear-gradient(90deg, #ffa502, #ff7f00); }
+.bar-fill.xp { background: linear-gradient(90deg, #7ec8ff, #409eff); }
 
 /* 资源卡：图标左对齐，右侧小号文字，同一格内 */
 .c-res { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }

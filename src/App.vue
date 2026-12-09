@@ -12,8 +12,10 @@ const originalAuthor = '谦君'
 const originalRepo = 'https://github.com/setube/idle-wild-my-survival-saga'
 const licenseName = '知识共享署名-非商业性使用 4.0 国际许可协议（CC BY-NC 4.0）'
 const licenseUrl = 'https://creativecommons.org/licenses/by-nc/4.0/'
-const modifyDate = '2026-09-23'
-const aiAssistant = 'TraeCode'
+const initialModifyDate = '2026-09-23'
+const modifyHistory = ['2026-09-23', '2026-12-09']
+const repoUrl = 'https://github.com/perm2580/idle-wild-my-survival-saga'
+const aiAssistant = 'TRAE'
 const aiModel = 'DeepSeek-V4.1-Flash'
 
 // 视口宽度，用于浮窗自适应
@@ -44,6 +46,8 @@ const openOriginal = () => {
           <span>关于</span>
         </el-button>
         <h1>{{ gameName }}</h1>
+        <!-- 横屏控制栏由 GameInterface 传送至此，保持标题左对齐、控制栏右对齐 -->
+        <div id="app-header-actions" class="header-actions"></div>
       </div>
     </header>
     <main class="app-main">
@@ -64,8 +68,12 @@ const openOriginal = () => {
           查看协议副本：<a :href="licenseUrl" target="_blank" rel="noopener noreferrer">{{ licenseUrl }}</a>
         </p>
         <p class="about-line">修改内容：新增游戏修改器、主动操作与时间流速双倍速控制、移动端自适应等。</p>
-        <p class="about-line">修改日期：{{ modifyDate }}</p>
-        <p class="about-line">修改助力：感谢 {{ aiAssistant }}（AI 编程助手）与模型 {{ aiModel }} 协助完成本次修改。</p>
+        <p class="about-line">初改日期：{{ initialModifyDate }}</p>
+        <p class="about-line">修改记录：{{ modifyHistory.join('、') }}</p>
+        <p class="about-line">
+          本仓库地址：<a :href="repoUrl" target="_blank" rel="noopener noreferrer">{{ repoUrl }}</a>
+        </p>
+        <p class="about-line">修改助力：感谢 {{ aiAssistant }}（AI 编程助手）与模型 {{ aiModel }} 协助完成本次修改；感谢模型 seed-code 提供美化效果。</p>
         <p class="about-line about-tip">
           {{ gameName }}（作弊器版） &copy; 2026。本版本为个人修改版，仅供学习与交流使用，请勿用于商业用途；
           游戏存档默认保存在部署服务器的挂载目录中。
@@ -159,6 +167,13 @@ body {
   margin: 0;
   font-size: 1.5rem;
   line-height: 1.2;
+}
+
+/* 标题栏右侧控制栏容器（内部按钮由 GameInterface 传送渲染） */
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
 }
 
 .about-button {
