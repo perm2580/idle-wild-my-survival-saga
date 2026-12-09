@@ -149,6 +149,10 @@ const applyAndSave = () => {
 	ElMessage.success('修改已应用并保存')
 	visible.value = false
 }
+
+// 供外部（竖屏控制栏）打开修改器
+const open = () => { visible.value = true }
+defineExpose({ open })
 </script>
 
 <template>
