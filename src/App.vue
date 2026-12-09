@@ -126,6 +126,13 @@ body {
   cursor: pointer;
   background-color: #0000004d;
 }
+
+/* 竖屏：标题行进一步压缩，为顶部固定区腾出空间 */
+@media (max-width: 768px) {
+  :root {
+    --app-header-height: 34px;
+  }
+}
 </style>
 
 <style scoped>
@@ -212,7 +219,12 @@ body {
   }
 
   .app-logo h1 {
-    font-size: 1.2rem;
+    font-size: 1rem;
+  }
+
+  .about-button {
+    padding: 4px 8px;
+    font-size: 11px;
   }
 }
 </style>
