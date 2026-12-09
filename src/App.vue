@@ -41,8 +41,7 @@ const aboutWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '520px'))
           <span>关于</span>
         </el-button>
         <h1>{{ gameName }}</h1>
-        <!-- 游戏控制栏由 GameInterface（横屏）/ MobileStickyBar（竖屏）传送至此，右对齐 -->
-        <div id="app-header-actions" class="header-actions"></div>
+        <!-- 游戏控制栏挂载点已移至 index.html（Vue 组件树之外），由 Teleport 传送至此 -->
       </div>
     </header>
     <main class="app-main">
@@ -127,6 +126,25 @@ body {
   cursor: pointer;
   background-color: #0000004d;
 }
+
+/* 游戏控制栏挂载点：静态节点，位于 Vue 树外（index.html），供 Teleport 使用。
+   用固定定位叠到标题栏右侧，视觉上等价于原 .app-logo 内的右对齐布局。
+   注意：此节点无 scoped 属性，样式必须写在全局块中。 */
+#app-header-actions.header-actions {
+  position: fixed;
+  top: 0;
+  right: 20px;
+  z-index: 4;
+  height: var(--app-header-height);
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  #app-header-actions.header-actions {
+    right: 10px;
+  }
+}
 </style>
 
 <style scoped>
@@ -164,13 +182,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* 标题栏右侧控制栏容器（内部按钮由 GameInterface 传送渲染） */
-.header-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
 }
 
 .about-button {
@@ -226,10 +237,6 @@ body {
 
   .app-logo h1 {
     font-size: 1.05rem;
-  }
-
-  .header-actions {
-    flex: none;
   }
 }
 </style>

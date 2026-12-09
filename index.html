@@ -11,6 +11,9 @@
 
 <body>
   <div id="app"></div>
+  <!-- 游戏控制栏挂载点：静态节点，位于 Vue 组件树之外，供各组件 Teleport 使用。
+       必须在 Vue 挂载前存在于 DOM，否则 Teleport 目标解析失败，标题栏按钮不显示。请勿删除。 -->
+  <div id="app-header-actions" class="header-actions"></div>
   <script type="module" src="/src/main.js"></script>
   <!-- 统计勿删 -->
   <script charset="UTF-8" id="LA_COLLECT" src="https://sdk.51.la/js-sdk-pro.min.js"></script>

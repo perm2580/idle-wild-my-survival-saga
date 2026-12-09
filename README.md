@@ -4,10 +4,10 @@
 
 ## Docker 镜像
 - 🐳 **镜像名**：`temp2580/iwms-vtr`
-- 🏷️ **版本规则**：`2.` 前缀 + `YYYYMMDD.序号`（例：`2.20261209.1`）
+- 🏷️ **版本规则**：`2.` 前缀 + `YYYYMMDD.序号`（例：`2.20261209.7`）
 - 📦 **拉取**：`docker pull temp2580/iwms-vtr:latest`
 
 ## 部署
 ```bash
-docker run -d -p 2543:2543 -v $(pwd)/SAVE:/save temp2580/iwms-vtr:2.20261209.1
+docker run -d -p 2543:2543 -v $(pwd)/SAVE:/save temp2580/iwms-vtr:2.20261209.7
 ```
