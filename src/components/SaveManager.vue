@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveAs } from 'file-saver'
-import { useGameStore, MANUAL_SAVE_SLOTS } from '../stores/gameStore'
-import { readSave, writeSave } from '../plugins/saveApi'
+import { useGameStore, MANUAL_SAVE_SLOTS, AUTO_SAVE_SLOT } from '../stores/gameStore'
+import { readSave, writeSave, deleteSave } from '../plugins/saveApi'
 import { decryptData } from '../plugins/crypto'
 
 const gameStore = useGameStore()
@@ -178,7 +178,44 @@ const skipLegacyMigration = () => {
   legacyVisible.value = false
 }
 
-defineExpose({ openLegacyDialog })
+defineExpose({ openLegacyDialog, openDrawer })
+
+// 重生：清空当前浏览器存档 + 服务端各档，重新开始
+const handleRebirth = async () => {
+	const ok = await ElMessageBox.confirm(
+		'是否放弃一切重新来过？\n所有档位与进度将被永久清空，你将从第 1 天重新开始。',
+		'重生',
+		{
+			type: 'warning',
+			confirmButtonText: '确认重生',
+			cancelButtonText: '取消',
+			distinguishCancelAndClose: true,
+			confirmButtonClass: 'el-button--danger',
+		}
+	).then(() => true).catch(() => false)
+	if (!ok) return
+	try {
+		// 清空浏览器本地存档键（兼容新旧应用名，避免残留旧存档）
+		const names = [__APP_NAME__, 'idle-wild-my-survival-saga']
+		try {
+			Object.keys(localStorage).forEach((key) => {
+				if (names.some((n) => key === n || key.startsWith(`${n}:`))) {
+					localStorage.removeItem(key)
+				}
+			})
+		} catch { /* 忽略存储异常 */ }
+		// 清空服务端所有档位（含 auto），失败不阻断
+		for (const slot of [...MANUAL_SAVE_SLOTS, AUTO_SAVE_SLOT]) {
+			try { await deleteSave(slot) } catch { /* 忽略单档失败 */ }
+		}
+		gameStore.initGame()
+		drawerVisible.value = false
+		ElMessage.success('已重生，一切从头开始')
+		await refresh()
+	} catch (error) {
+		ElMessage.error(`重生失败：${error.message}`)
+	}
+}
 </script>
 
 <template>
@@ -243,6 +280,12 @@ defineExpose({ openLegacyDialog })
             导入到当前档位
           </el-button>
         </el-upload>
+      </div>
+
+      <div class="rebirth-area">
+        <el-button class="rebirth-button" type="danger" plain @click="handleRebirth">
+          ♻️ 重生 · 清空全部存档从头开始
+        </el-button>
       </div>
     </el-drawer>
 
@@ -363,6 +406,17 @@ defineExpose({ openLegacyDialog })
 
 .transfer-area .el-button {
   margin-left: 0;
+}
+
+.rebirth-area {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--el-color-danger-light-5);
+}
+
+.rebirth-button {
+  width: 100%;
+  font-weight: 700;
 }
 
 .legacy-tip {
