@@ -20,6 +20,7 @@ import SaveManager from './SaveManager.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const gameStore = useGameStore()
+const gameName = __APP_TITLE__
 const gameTimerId = ref(null)
 const saveManagerRef = ref(null)
 
@@ -597,22 +598,115 @@ const handleBeforeUnload = () => {
 	gameStore.flushSave()
 }
 
+// ============ 竖屏固定顶部区 ============
+const modifierRef = ref(null)
+const vwMoreVisible = ref(false)
+const isCompact = ref(false)
+
+// 当前季节（与 TimeControl 口径一致：每季 30 天）
+const vwSeason = computed(() => {
+	const day = gameStore.gameTime.day
+	const seasonLength = gameStore.season?.seasonLength || 30
+	const index = Math.floor((day - 1) % (seasonLength * 4) / seasonLength)
+	const seasons = [
+		{ name: '春季', icon: '🌱' },
+		{ name: '夏季', icon: '☀️' },
+		{ name: '秋季', icon: '🍂' },
+		{ name: '冬季', icon: '❄️' }
+	]
+	const progress = (((day - 1) % seasonLength) / seasonLength) * 100
+	return { ...seasons[index], progress: progress.toFixed(0) }
+})
+
+// 当前天气（复用 store 的名称方法，图标做映射）
+const vwWeather = computed(() => {
+	const icons = {
+		clear: '☀️', cloudy: '☁️', rainy: '🌧️', foggy: '🌫️', windy: '💨',
+		hot: '🔥', cold: '🥶', snow: '❄️', storm: '⛈️', heavyRain: '🌧️'
+	}
+	const current = gameStore.weather.current
+	return { icon: icons[current] || '🌤️', name: gameStore.getWeatherName() }
+})
+
+// 时钟
+const vwClock = computed(() => {
+	const { hour, minute } = gameStore.gameTime
+	return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`
+})
+
+// 固定区资源横条（基础 + 常用高级，后续加资源只需在此追加）
+const vwResources = computed(() => {
+	const defs = [
+		{ key: 'food', name: '食物', icon: '🍖' },
+		{ key: 'water', name: '水', icon: '💧' },
+		{ key: 'wood', name: '木材', icon: '🌲' },
+		{ key: 'stone', name: '石头', icon: '🗿' },
+		{ key: 'herb', name: '草药', icon: '🌿' },
+		{ key: 'metal', name: '金属', icon: '⚙️' },
+		{ key: 'fuel', name: '燃料', icon: '⛽' },
+		{ key: 'medicine', name: '药品', icon: '💊' }
+	]
+	return defs.map((d) => ({ ...d, amount: Math.ceil(gameStore.resources[d.key] || 0) }))
+})
+
+// 滚动时收缩固定区
+const onVwScroll = () => {
+	isCompact.value = (window.scrollY || document.documentElement.scrollTop || 0) > 24
+}
+
+// 控制栏动作
+const openVwSave = () => saveManagerRef.value?.openDrawer?.()
+const openVwModifier = () => modifierRef.value?.open?.()
+const openVwMore = () => { vwMoreVisible.value = true }
+
 // 组件挂载时
 onMounted(() => {
 	initGame()
 	clickDarkMode()
 	window.addEventListener('beforeunload', handleBeforeUnload)
+	window.addEventListener('scroll', onVwScroll, { passive: true })
 })
 
 // 组件卸载时清除定时器
 onUnmounted(() => {
 	if (gameTimerId.value) clearInterval(gameTimerId.value)
 	window.removeEventListener('beforeunload', handleBeforeUnload)
+	window.removeEventListener('scroll', onVwScroll)
 })
 </script>
 
 <template>
 	<div class="game-container">
+		<!-- 竖屏固定顶部区：控制栏 → 环境信息 → 资源横条（滚动时缩小） -->
+		<div class="vw-fixed" :class="{ compact: isCompact }">
+			<div class="vw-title">
+				<span class="vw-title-name">🏝️ {{ gameName }}</span>
+				<span class="vw-title-more" @click="openVwMore">更多</span>
+			</div>
+			<div class="vw-ctrl">
+				<button class="vw-ctrl-item" @click="centerPanelTab = 'activity'"><span>🏠</span>活动</button>
+				<button class="vw-ctrl-item" @click="openVwSave"><span>💾</span>存档</button>
+				<button class="vw-ctrl-item" @click="openVwModifier"><span>🪄</span>修改器</button>
+				<button class="vw-ctrl-item" @click="openVwMore"><span>⋯</span>更多</button>
+			</div>
+			<div class="vw-env">
+				<span class="vw-env-day">📅 {{ gameStore.gameTime.day }} 天</span>
+				<span class="vw-env-season">{{ vwSeason.icon }} {{ vwSeason.name }} {{ vwSeason.progress }}%</span>
+				<span class="vw-env-weather">{{ vwWeather.icon }} {{ vwWeather.name }}</span>
+				<span class="vw-env-spacer"></span>
+				<span class="vw-env-clock">{{ vwClock }}</span>
+				<button class="vw-env-pause" @click="togglePause">{{ gameState === 'playing' ? '⏸' : '▶' }}</button>
+			</div>
+			<div class="vw-res">
+				<div v-for="r in vwResources" :key="r.key" class="vw-res-cell">
+					<span class="res-icon">{{ r.icon }}</span>
+					<span class="res-text">{{ r.name }}</span>
+					<span class="res-num">{{ r.amount }}</span>
+				</div>
+				<div class="vw-res-cell res-more">＋更多</div>
+			</div>
+		</div>
+
 		<div class="game-header">
 			<div class="game-controls">
 				<el-button class="button" @click="toggleDarkMode" size="small">
@@ -707,8 +801,30 @@ onUnmounted(() => {
 				<EventLog />
 			</div>
 		</div>
-		<ModifierPanel />
+		<ModifierPanel ref="modifierRef" />
 		<SaveManager ref="saveManagerRef" />
+
+		<!-- 竖屏「更多」抽屉：收纳标题栏次要按钮 -->
+		<el-drawer v-model="vwMoreVisible" direction="rtl" size="86%" title="更多" class="vw-more-drawer">
+			<div class="vw-more-list">
+				<button class="vw-more-item" @click="toggleDarkMode">
+					<span>🌙</span>{{ !gameStore.settings.darkMode ? '夜间模式' : '白天模式' }}
+				</button>
+				<button class="vw-more-item" :disabled="gameState !== 'playing'" @click="saveGame">
+					<span>💾</span>保存数据
+				</button>
+				<button class="vw-more-item" @click="togglePause">
+					<span>⏸</span>{{ gameState === 'playing' ? '暂停游戏' : '继续游戏' }}
+				</button>
+				<button class="vw-more-item" @click="openVwSave">
+					<span>🎒</span>存档管理（含重生）
+				</button>
+				<a class="vw-more-item" href="https://github.com/perm2580/idle-wild-my-survival-saga" target="_blank">
+					<span>🔗</span>开源地址
+				</a>
+			</div>
+		</el-drawer>
+
 		<el-dialog :model-value="gameStore.gameState === 'gameover'"
 			@update:model-value="gameStore.gameState = $event ? 'gameover' : 'playing'" title="游戏结束" width="30%"
 			:close-on-click-modal="false" :show-close="false">
@@ -913,5 +1029,111 @@ onUnmounted(() => {
 		height: auto;
 		overflow: visible;
 	}
+}
+
+/* ============ 竖屏固定顶部区（默认桌面隐藏） ============ */
+.vw-fixed { display: none; }
+.vw-more-list { display: flex; flex-direction: column; gap: 8px; }
+.vw-more-item {
+	display: flex; align-items: center; gap: 10px; width: 100%;
+	padding: 12px 14px; border: 1px solid var(--el-border-color-light);
+	border-radius: 8px; background: var(--el-bg-color-overlay);
+	color: var(--el-text-color-primary); font-size: 14px; text-decoration: none; cursor: pointer;
+}
+.vw-more-item span { font-size: 18px; }
+.vw-more-item:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 768px) {
+	/* 标题行(App.vue)为最顶；本区在其下 sticky 固定 */
+	.vw-fixed {
+		display: block;
+		position: sticky;
+		top: var(--app-header-height);
+		z-index: 12;
+		background: var(--el-bg-color-overlay);
+		box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+	}
+
+	/* 小标题行 */
+	.vw-title {
+		display: flex; align-items: center; justify-content: space-between;
+		height: 30px; padding: 0 12px;
+		background: linear-gradient(135deg, #409EFF, #6a5cff); color: #fff;
+		transition: height .2s;
+	}
+	.vw-title-name { font-size: 12px; font-weight: 700; transition: font-size .2s; }
+	.vw-title-more { font-size: 11px; padding: 1px 8px; border: 1px solid rgba(255,255,255,.6); border-radius: 11px; }
+
+	/* ① 控制栏：锁定在标题行下第一行 */
+	.vw-ctrl {
+		display: grid; grid-template-columns: repeat(4, 1fr);
+		height: 46px; background: var(--el-fill-color-light);
+		border-bottom: 1px solid var(--el-border-color-lighter); transition: height .2s;
+	}
+	.vw-ctrl-item {
+		display: flex; flex-direction: column; align-items: center; justify-content: center;
+		gap: 1px; border: none; background: transparent; cursor: pointer;
+		font-size: 10px; color: var(--el-text-color-regular);
+	}
+	.vw-ctrl-item span { font-size: 17px; line-height: 1; transition: font-size .2s; }
+	.vw-ctrl-item:active { color: var(--el-color-primary); }
+
+	/* ② 环境信息 */
+	.vw-env {
+		display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 11px;
+		font-size: 12px; font-weight: 600; white-space: nowrap; transition: height .2s;
+	}
+	.vw-env-day, .vw-env-season, .vw-env-weather { transition: font-size .2s; }
+	.vw-env-season { color: var(--el-color-success); }
+	.vw-env-weather { background: var(--el-color-warning-light-9); color: var(--el-color-warning); border-radius: 10px; padding: 2px 8px; font-size: 11px; }
+	.vw-env-spacer { flex: 1; }
+	.vw-env-clock { font-size: 16px; font-weight: 800; color: var(--el-color-primary); transition: font-size .2s; }
+	.vw-env-pause { border: none; background: var(--el-color-danger); color: #fff; border-radius: 8px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+
+	/* ③ 资源横条：3 列多行 */
+	.vw-res {
+		display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+		padding: 6px 9px 8px; transition: padding .2s;
+	}
+	.vw-res-cell {
+		display: flex; flex-direction: column; align-items: center; justify-content: center;
+		height: 38px; border-radius: 9px; background: var(--el-fill-color-light);
+		border: 1px solid var(--el-border-color-lighter); transition: height .2s, flex-direction .2s;
+	}
+	.vw-res-cell .res-icon { font-size: 16px; line-height: 1; transition: font-size .2s; }
+	.vw-res-cell .res-text { font-size: 9px; color: var(--el-text-color-secondary); }
+	.vw-res-cell .res-num { font-size: 11px; font-weight: 800; }
+	.vw-res-cell.res-more { background: transparent; border-style: dashed; color: var(--el-text-color-placeholder); font-size: 10px; }
+	.vw-res-cell .res-icon { display: inline; }
+	.vw-res-cell .res-text { display: none; }
+
+	/* compact：滚动收缩，图标转文字 */
+	.vw-fixed.compact .vw-title { height: 22px; }
+	.vw-fixed.compact .vw-title-name { font-size: 10px; }
+	.vw-fixed.compact .vw-ctrl { height: 34px; }
+	.vw-fixed.compact .vw-ctrl-item span { font-size: 14px; }
+	.vw-fixed.compact .vw-env { height: 26px; font-size: 10px; }
+	.vw-fixed.compact .vw-env-weather { font-size: 9px; padding: 1px 6px; }
+	.vw-fixed.compact .vw-env-clock { font-size: 12px; }
+	.vw-fixed.compact .vw-res { padding: 4px 9px 5px; gap: 3px; }
+	.vw-fixed.compact .vw-res-cell { height: 20px; flex-direction: row; gap: 5px; }
+	.vw-fixed.compact .vw-res-cell .res-icon { display: none; }
+	.vw-fixed.compact .vw-res-cell .res-text { display: inline; font-size: 10px; font-weight: 700; color: var(--el-text-color-primary); }
+	.vw-fixed.compact .vw-res-cell.res-more { display: none; }
+
+	/* 竖屏下原顶部按钮行不再需要（已进控制栏 / 更多） */
+	.game-header { display: none; }
+
+	/* 面板单列化：玩家状态 / 时间 / 天气 在最上，再是标签页，最后日志等 */
+	.game-main {
+		display: flex; flex-direction: column; overflow: visible;
+	}
+	.left-panel, .right-panel { display: contents; }
+	.game-panel { padding: 10px; overflow-y: visible; }
+	.player-status, .time-control, .weather-system, .resource-panel, .center-panel,
+	.random-event-system, .event-log-panel { min-width: 0; width: 100%; }
+
+	/* 资源面板：固定区已展示资源，竖屏下原面板收起 */
+	.resource-panel { display: none; }
 }
 </style>
