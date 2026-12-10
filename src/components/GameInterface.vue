@@ -31,23 +31,22 @@ const gameState = computed(() => gameStore.gameState)
 // 中央面板标签页（PC 与移动端 TabBar 共用）
 const centerPanelTab = ref('activity')
 
-// 移动端自动识别：窄屏或移动 UA 自动使用竖屏；手动切换仅在本次会话生效
-const viewportNarrow = ref(window.innerWidth < 768)
-const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(navigator.userAgent)
+// 布局识别：跟随浏览器 UA —— 桌面 UA 显示 PC 三栏，移动 UA 显示竖屏。
+// 手动切换优先级更高，仅本次会话生效；无手动时始终跟随浏览器 UA（含手机浏览器切「桌面站点」）。
+const isMobileUA = () => /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(navigator.userAgent)
 const layoutOverride = ref(null)
 const isMobile = computed(() => {
   if (layoutOverride.value !== null) return layoutOverride.value
-  return viewportNarrow.value || isMobileUA
+  return isMobileUA()
 })
 
-// 切换横竖屏布局（true = 竖屏，false = 横屏），仅本次会话生效
+// 切换竖屏/PC 布局（true = 竖屏，false = PC 三栏），仅本次会话生效
 const setLayoutMode = (mobile) => {
   layoutOverride.value = mobile
 }
 
-// 视口宽度跨过断点或设备横竖屏变化时，恢复自动识别
+// 设备横竖屏变化或窗口缩放时，清除手动覆盖，重新跟随浏览器 UA
 const onViewportResize = () => {
-  viewportNarrow.value = window.innerWidth < 768
   layoutOverride.value = null
 }
 
@@ -813,87 +812,8 @@ onUnmounted(() => {
 	flex: 1;
 }
 
-@media (max-width: 768px) {
-	.game-container {
-		/* 移动端改为整页滚动：避免三个面板各自嵌套滚动，把可操作区域压得过小 */
-		height: auto;
-		min-height: calc(100dvh - var(--app-header-height));
-		padding: 8px;
-	}
-
-	/* 移动端：日志/时间/天气占整行置顶，其余分为左右两列 */
-	.game-main {
-		display: grid;
-		grid-template-columns: 42% minmax(0, 1fr);
-		gap: 8px;
-		overflow: visible;
-		align-items: start;
-	}
-
-	/* 把左右面板拆开，子面板直接参与分列 */
-	.left-panel,
-	.right-panel {
-		display: contents;
-	}
-
-	/* 允许网格项收缩，避免内容撑破列宽导致整页横向溢出 */
-	.game-main>*,
-	.game-main .event-log-panel,
-	.game-main .time-control,
-	.game-main .weather-system,
-	.game-main .player-status,
-	.game-main .resource-panel {
-		min-width: 0;
-	}
-
-	.game-panel {
-		padding: 10px;
-		overflow-y: visible;
-	}
-
-	/* 事件日志：压缩高度、占满整行置顶，不参与分列 */
-	.event-log-panel {
-		grid-column: 1 / -1;
-		grid-row: 1;
-	}
-
-	/* 时间、天气：整行显示（位于玩家状态上方） */
-	.time-control {
-		grid-column: 1 / -1;
-		grid-row: 2;
-	}
-
-	.weather-system {
-		grid-column: 1 / -1;
-		grid-row: 3;
-	}
-
-	/* 左列（窄）：玩家状态、资源 */
-	.player-status {
-		grid-column: 1;
-		grid-row: 4;
-		align-self: start;
-	}
-
-	.resource-panel {
-		grid-column: 1;
-		grid-row: 5;
-		align-self: start;
-	}
-
-	/* 右列（宽）：控制区，放主动活动选项 */
-	.center-panel {
-		grid-column: 2;
-		grid-row: 4 / 6;
-		align-self: stretch;
-	}
-
-	/* 随机事件指示器放到最后整行，避免占用分列单元格 */
-	.random-event-system {
-		grid-column: 1 / -1;
-		grid-row: 6;
-	}
-}
+/* 注：旧版「窄屏把 PC 三栏压成左右两列」的竖屏压缩布局已移除。
+   现在仅保留两套页面：跟随浏览器 UA 的新版竖屏（.mobile-layout）与 PC 三栏横屏。 */
 
 .full-height-tabs {
 	height: auto;

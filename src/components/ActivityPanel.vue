@@ -787,23 +787,33 @@ const toggleLayoutMode = () => {
     height: auto;
   }
 
+  /* 手机竖屏：宽松模式保持单列 */
   .activity-list {
     grid-template-columns: 1fr;
     gap: 8px;
     margin: 6px;
   }
 
+  /* 手机竖屏紧凑双列规则见 App.vue 全局块（需带 .mobile-layout 祖先，scoped 无法表达），
+     避免影响桌面 UA 下窄屏的 PC 三栏活动页 */
+
   .activity-card.layout-compact {
-    padding: 8px;
+    padding: 6px;
   }
 
   .activity-card.layout-compact .activity-details {
-    font-size: 0.76em;
+    font-size: 0.72em;
     line-height: 1.3;
   }
 
   .activity-card.layout-compact .activity-output-row {
     flex-wrap: wrap;
+  }
+
+  /* 手机竖屏：宽松模式按钮调高一点 */
+  .activity-card.layout-relaxed .activity-actions :deep(.el-button) {
+    height: 36px;
+    line-height: 34px;
   }
 
   .available-activities {

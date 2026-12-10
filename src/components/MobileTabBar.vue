@@ -94,7 +94,7 @@ watch(() => props.modelValue, (k) => {
   flex: 0 0 30px; display: flex; align-items: center; justify-content: center;
   cursor: pointer; user-select: none; border: none; background: transparent;
 }
-.arr .tri { width: 0; height: 0; border-style: solid; border-width: 7px; }
+.arr .tri { width: 0; height: 0; border-style: solid; border-width: 11px; }
 .arr.left .tri  { border-color: transparent #409eff transparent transparent; }
 .arr.right .tri { border-color: transparent transparent transparent #409eff; }
 .arr.hidden { opacity: 0; pointer-events: none; }

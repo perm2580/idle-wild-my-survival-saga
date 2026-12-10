@@ -3,6 +3,8 @@ import { computed, onUnmounted, ref } from 'vue'
 import GameInterface from './components/GameInterface.vue'
 
 const gameName = __APP_TITLE__
+// 完整版本号：2. 前缀 + package.json 版本（随版本号自动更新，无需手动改关于页）
+const appVersion = `2.${__APP_VERSION__}`
 
 // 关于浮窗是否打开
 const showAbout = ref(false)
@@ -62,6 +64,7 @@ const aboutWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '520px'))
           查看协议副本：<a :href="licenseUrl" target="_blank" rel="noopener noreferrer">{{ licenseUrl }}</a>
         </p>
         <p class="about-line">修改内容：新增游戏修改器、主动操作与时间流速双倍速控制、移动端自适应等。</p>
+        <p class="about-line">当前版本：v{{ appVersion }}</p>
         <p class="about-line">初改日期：{{ initialModifyDate }}</p>
         <p class="about-line">修改日期：{{ modifyDate }}</p>
         <p class="about-line">
@@ -81,8 +84,8 @@ const aboutWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '520px'))
 :root {
   --app-bg-color: #f5f7fa;
   --app-text-color: #303133;
-  /* 顶部标题栏高度，与原版保持一致 */
-  --app-header-height: 47px;
+  /* 顶部标题栏高度（压缩，留更多内容空间） */
+  --app-header-height: 42px;
 }
 
 a {
@@ -182,6 +185,16 @@ body {
     width: 30px;
     height: 30px;
     font-size: 17px;
+  }
+}
+
+/* 仅「新版手机竖屏布局」的活动页紧凑模式改双列；
+   限定 .mobile-layout 祖先，避免影响桌面 UA 窄屏下的 PC 三栏活动页 */
+@media (max-width: 768px) {
+  .game-container.mobile-layout .activity-list.layout-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    margin: 4px !important;
   }
 }
 </style>

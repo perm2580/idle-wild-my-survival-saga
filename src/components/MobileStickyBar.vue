@@ -177,7 +177,7 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 .bar-fill { height: 100%; border-radius: 3px; }
 .bar-fill.hp { background: linear-gradient(90deg, #ff7575, #ff4757); }
 .bar-fill.ep { background: linear-gradient(90deg, #ffa502, #ff7f00); }
-.bar-fill.xp { background: linear-gradient(90deg, #7ec8ff, #409eff); }
+.bar-fill.xp { background: linear-gradient(90deg, #ffd54f, #ff8f00); }
 
 /* 资源卡：图标左对齐，右侧小号文字，同一格内 */
 .c-res { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
