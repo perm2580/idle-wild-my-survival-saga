@@ -21,8 +21,8 @@ const originalRepo = 'https://github.com/setube/idle-wild-my-survival-saga'
 const forkRepo = 'https://github.com/perm2580/idle-wild-my-survival-saga'
 const licenseName = '知识共享署名-非商业性使用 4.0 国际许可协议（CC BY-NC 4.0）'
 const licenseUrl = 'https://creativecommons.org/licenses/by-nc/4.0/'
-const aiAssistant = 'TRAE + DeepSeek-v4.1-flash + seed-code'
-const aiModel = 'Hunyuan（Hy4 flash）'
+const aiAssistant = '感谢 TRAE 和 模型 DeepSeek-v4.1-flash + seed-code。'
+const aiModel = '感谢 Workbuddy 和 模型 Hy4-flash。'
 
 // 视口宽度，用于浮窗自适应
 const viewportWidth = ref(window.innerWidth)
@@ -82,8 +82,8 @@ const openMore = () => window.dispatchEvent(new CustomEvent('app:open-more'))
           开源地址：<a :href="forkRepo" target="_blank" rel="noopener noreferrer">{{ forkRepo }}</a>
         </p>
         <p class="about-line">{{ gameName }}（作弊器版）&copy; 2026</p>
-        <p class="about-line">修改助力：感谢 {{ aiAssistant }} 协助完成本次修改。</p>
-        <p class="about-line">AI 助手：{{ aiModel }}</p>
+        <p class="about-line">{{ aiAssistant }}</p>
+        <p class="about-line">{{ aiModel }}</p>
       </div>
     </el-dialog>
   </div>
