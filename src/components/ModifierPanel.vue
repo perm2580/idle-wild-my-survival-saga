@@ -402,11 +402,14 @@ defineExpose({ open })
 	line-height: 1.4;
 }
 
-/* 手机端自适应：浮窗内容与行内控件改为可收缩布局 */
-@media (max-width: 768px) {
+	/* 手机端自适应：浮窗内容与行内控件改为可收缩布局 */
+	@media (max-width: 768px) {
+	/* 悬浮球抬高到底部 tabbar 之上，避免遮挡标签区（tabbar 约 56px + 安全区） */
 	.modifier-fab {
-		right: 16px;
-		bottom: 16px;
+		right: 14px;
+		bottom: calc(70px + env(safe-area-inset-bottom));
+		width: 46px;
+		height: 46px;
 	}
 
 	.modifier-dialog :deep(.el-dialog__body) {
