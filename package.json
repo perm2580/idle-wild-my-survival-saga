@@ -2,7 +2,7 @@
   "name": "imws-vwb",
   "title": "我的荒野放置求生记",
   "private": true,
-  "version": "3.20261210.1",
+  "version": "3.20261211.1",
   "type": "module",
   "scripts": {
     "dev": "vite --port 2543",
