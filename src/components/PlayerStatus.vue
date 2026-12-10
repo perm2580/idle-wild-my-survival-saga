@@ -1,9 +1,12 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGameStore } from '../stores/gameStore'
 import { skills } from '../plugins/skillTree'
 
 const gameStore = useGameStore()
+
+// 技能信息是否折叠（默认展开，可点击标题收起）
+const skillsExpanded = ref(true)
 
 // 计算玩家属性百分比
 const healthPercentage = computed(() => {
@@ -73,56 +76,55 @@ const checkLevelUp = () => {
 
 <template>
 	<div class="player-status">
-		<div class="stat-item">
-			<div class="stat-label">
-				<span class="stat-icon">👨‍🔧</span>
-				<span>幸存者</span>
-				<span class="stat-icon-plus" @click="checkLevelUp"
-					v-if="gameStore.player.exp >= gameStore.player.expToNextLevel">
-					<el-icon>
-						<Plus />
-					</el-icon>
-				</span>
-				<span class="stat-value">{{ gameStore.player.level }}人</span>
+		<!-- 三个核心信息卡：幸存者 / 健康 / 体力，占一行；左上图标+文字，右上现值/总值，进度条三色 -->
+		<div class="stat-row">
+			<div class="stat-item stat-survivor">
+				<div class="stat-head">
+					<div class="stat-title">
+						<span class="stat-icon">👨‍🔧</span>
+						<span>幸存者</span>
+						<span class="stat-icon-plus" @click="checkLevelUp"
+							v-if="gameStore.player.exp >= gameStore.player.expToNextLevel">
+							<el-icon><Plus /></el-icon>
+						</span>
+					</div>
+					<div class="stat-value">{{ gameStore.player.level }}<span class="stat-total">/人</span></div>
+				</div>
+				<el-progress :percentage="Math.min(100, (gameStore.player.exp / gameStore.player.expToNextLevel) * 100)"
+					:show-text="false" :stroke-width="7" color="#8e44ad" />
 			</div>
-			<el-progress :percentage="Math.min(100, (gameStore.player.exp / gameStore.player.expToNextLevel) * 100)" :show-text="false"
-				:stroke-width="10" color="#8e44ad" />
-		</div>
-		<div class="player-stats">
-			<div class="stat-item">
-				<div class="stat-label">
-					<span class="stat-icon">❤️</span>
-					<span>健康</span>
-					<span class="stat-icon-plus" @click="plusPlayerHealth"
-						v-if="gameStore.player.health !== gameStore.player.maxHealth">
-						<el-icon>
-							<Plus />
-						</el-icon>
-					</span>
-					<span class="stat-value">{{ Math.floor(gameStore.player.health) }}/{{ Math.floor(gameStore.player.maxHealth)
-					}}</span>
+			<div class="stat-item stat-health">
+				<div class="stat-head">
+					<div class="stat-title">
+						<span class="stat-icon">❤️</span>
+						<span>健康</span>
+						<span class="stat-icon-plus" @click="plusPlayerHealth"
+							v-if="gameStore.player.health !== gameStore.player.maxHealth">
+							<el-icon><Plus /></el-icon>
+						</span>
+					</div>
+					<div class="stat-value">{{ Math.floor(gameStore.player.health) }}<span class="stat-total">/{{ Math.floor(gameStore.player.maxHealth) }}</span></div>
 				</div>
-				<el-progress :percentage="healthPercentage" :color="healthStatus.color" :stroke-width="15" :show-text="false" />
-				<div class="stat-status" :style="{ color: healthStatus.color }">
-					{{ healthStatus.text }}
-				</div>
+				<el-progress :percentage="healthPercentage" color="#f56c6c" :stroke-width="7" :show-text="false" />
 			</div>
-			<div class="stat-item">
-				<div class="stat-label">
-					<span class="stat-icon">⚡</span>
-					<span>体力</span>
-					<span class="stat-value">{{ Math.floor(gameStore.player.energy) }}/{{ Math.floor(gameStore.player.maxEnergy)
-					}}</span>
+			<div class="stat-item stat-energy">
+				<div class="stat-head">
+					<div class="stat-title">
+						<span class="stat-icon">⚡</span>
+						<span>体力</span>
+					</div>
+					<div class="stat-value">{{ Math.floor(gameStore.player.energy) }}<span class="stat-total">/{{ Math.floor(gameStore.player.maxEnergy) }}</span></div>
 				</div>
-				<el-progress :percentage="energyPercentage" :color="energyStatus.color" :stroke-width="15" :show-text="false" />
-				<div class="stat-status" :style="{ color: energyStatus.color }">
-					{{ energyStatus.text }}
-				</div>
+				<el-progress :percentage="energyPercentage" color="#409eff" :stroke-width="7" :show-text="false" />
 			</div>
 		</div>
+
 		<div class="player-skills">
-			<h4>技能 <span class="skill-total">(总等级: {{ totalSkillLevel }})</span></h4>
-			<div class="skill-grid">
+			<h4 class="skills-toggle" @click="skillsExpanded = !skillsExpanded">
+				<span class="skills-caret" :class="{ collapsed: !skillsExpanded }">▾</span>
+				技能 <span class="skill-total">(总等级: {{ totalSkillLevel }})</span>
+			</h4>
+			<div class="skill-grid" v-show="skillsExpanded">
 				<div v-for="(item, index) in Object.values(gameStore.newSkills)" :key="index" class="skill-item">
 					<div class="skill-name">{{ gameStore.getResourceName(item.name) }}</div>
 					<div class="skill-level">Lv.{{ item.level }}</div>
@@ -152,29 +154,64 @@ const checkLevelUp = () => {
 	padding: 15px;
 }
 
-.player-stats {
-	margin-bottom: 20px;
+/* 三个核心信息卡占一行 */
+.stat-row {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	margin-bottom: 14px;
 }
 
 .stat-item {
-	margin-bottom: 12px;
+	min-width: 0;
+	padding: 8px 9px;
+	border-radius: 8px;
+	background: var(--el-fill-color-light);
+	border: 1px solid var(--el-border-color-lighter);
+	transition: padding .18s;
+}
+.stat-survivor .stat-value { color: #8e44ad; }
+.stat-health .stat-value { color: #f56c6c; }
+.stat-energy .stat-value { color: #409eff; }
+
+.stat-head {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	margin-bottom: 6px;
 }
 
-.stat-label {
+.stat-title {
 	display: flex;
 	align-items: center;
-	margin-bottom: 5px;
+	gap: 4px;
+	font-size: .82em;
+	color: var(--el-text-color-regular);
+	white-space: nowrap;
 }
 
 .stat-icon {
-	margin-right: 8px;
-	font-size: 1.2em;
+	font-size: 1.1em;
+	line-height: 1;
 }
 
 .stat-value {
-	margin-left: auto;
-	font-size: 0.9em;
+	font-size: 1.05em;
+	font-weight: 800;
+	line-height: 1.1;
+}
+.stat-total {
+	font-size: .72em;
+	font-weight: 500;
 	color: var(--el-text-color-secondary);
+}
+
+.stat-icon-plus {
+	display: inline-flex;
+	align-items: center;
+	margin-left: 2px;
+	cursor: pointer;
+	color: var(--el-color-primary);
 }
 
 .stat-status {
@@ -184,17 +221,25 @@ const checkLevelUp = () => {
 	font-weight: bold;
 }
 
-.stat-icon-plus {
-	display: flex;
-	align-items: center;
-	margin-left: 10px;
-}
-
 .player-skills h4 {
 	margin-top: 0;
 	margin-bottom: 10px;
 	display: flex;
 	align-items: center;
+}
+
+/* 技能标题可点击折叠 */
+.skills-toggle {
+	cursor: pointer;
+	user-select: none;
+}
+.skills-caret {
+	display: inline-block;
+	margin-right: 4px;
+	transition: transform .18s;
+}
+.skills-caret.collapsed {
+	transform: rotate(-90deg);
 }
 
 .skill-total {
@@ -264,42 +309,58 @@ const checkLevelUp = () => {
 		padding: 10px;
 	}
 
-	/* 窄列下健康/体力改为上下两行，各占满左列宽，避免文字换行 */
-	.player-stats {
-		margin-bottom: 12px;
-	}
-
-	.stat-item {
+	/* 三信息卡占一行：更紧凑的间距与字号 */
+	.stat-row {
+		gap: 6px;
 		margin-bottom: 10px;
 	}
 
-	.stat-icon {
-		margin-right: 4px;
-		font-size: 1em;
+	.stat-item {
+		padding: 7px 6px;
+	}
+
+	.stat-title {
+		font-size: .74em;
+		gap: 2px;
 	}
 
 	.stat-value {
-		font-size: 0.8em;
-	}
-
-	.stat-status {
-		font-size: 0.72em;
+		font-size: .92em;
 	}
 
 	.skill-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 6px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 5px;
 	}
 
 	.skill-item {
-		padding: 6px;
+		padding: 6px 4px;
 	}
 
-	/* 窄列下生存信息改为上下排列，避免文字被拆行 */
 	.survival-info {
-		margin-top: 12px;
-		flex-direction: column;
-		gap: 6px;
+		margin-top: 10px;
+		gap: 10px;
+	}
+
+	/* 跟随固定区 compact：页面滚动时个人信息卡同步缩小（尺寸写死，无过渡抖动） */
+	:global(html.vw-compact) .stat-item {
+		padding: 4px 5px;
+	}
+	:global(html.vw-compact) .stat-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px;
+		margin-bottom: 3px;
+	}
+	:global(html.vw-compact) .stat-title {
+		font-size: .68em;
+	}
+	:global(html.vw-compact) .stat-value {
+		font-size: .8em;
+	}
+	:global(html.vw-compact) .survival-info {
+		display: none;
 	}
 }
 </style>
