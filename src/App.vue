@@ -1,8 +1,16 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
+import { MoreFilled } from '@element-plus/icons-vue'
 import GameInterface from './components/GameInterface.vue'
 
 const gameName = __APP_TITLE__
+
+// 版本号与更新日期（日期从版本号中的 YYYYMMDD 解析，随每次推送自动变化）
+const appVersion = __APP_VERSION__
+const updateDate = computed(() => {
+  const m = String(appVersion).match(/(\d{4})(\d{2})(\d{2})/)
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : '2026-12-10'
+})
 
 // 关于浮窗是否打开
 const showAbout = ref(false)
@@ -10,9 +18,9 @@ const showAbout = ref(false)
 // 原版信息（依据 CC BY-NC 4.0 需标注署名、协议与修改说明）
 const originalAuthor = '谦君'
 const originalRepo = 'https://github.com/setube/idle-wild-my-survival-saga'
+const forkRepo = 'https://github.com/perm2580/idle-wild-my-survival-saga'
 const licenseName = '知识共享署名-非商业性使用 4.0 国际许可协议（CC BY-NC 4.0）'
 const licenseUrl = 'https://creativecommons.org/licenses/by-nc/4.0/'
-const modifyDate = '2026-09-23'
 const aiAssistant = 'TraeCode'
 const aiModel = 'DeepSeek-V4.1-Flash'
 
@@ -31,6 +39,9 @@ const aboutWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '520px'))
 const openOriginal = () => {
   window.open(originalRepo, '_blank', 'noopener,noreferrer')
 }
+
+// 顶部标题栏的「更多」按钮：通知游戏组件打开更多抽屉
+const openMore = () => window.dispatchEvent(new CustomEvent('app:open-more'))
 </script>
 
 <template>
@@ -45,13 +56,16 @@ const openOriginal = () => {
         </el-button>
         <h1>{{ gameName }}</h1>
       </div>
+      <el-button class="more-button" size="small" @click="openMore" title="更多">
+        <el-icon>
+          <MoreFilled />
+        </el-icon>
+        <span>更多</span>
+      </el-button>
     </header>
     <main class="app-main">
       <GameInterface />
     </main>
-    <footer class="app-footer">
-      <p>{{ gameName }}（作弊器版） &copy; 2026</p>
-    </footer>
 
     <el-dialog v-model="showAbout" title="关于" :width="aboutWidth" top="8vh" append-to-body class="about-dialog">
       <div class="about-body">
@@ -66,8 +80,13 @@ const openOriginal = () => {
         <p class="about-line">
           查看协议副本：<a :href="licenseUrl" target="_blank" rel="noopener noreferrer">{{ licenseUrl }}</a>
         </p>
-        <p class="about-line">修改内容：新增游戏修改器、主动操作与时间流速双倍速控制、移动端自适应等。</p>
-        <p class="about-line">修改日期：{{ modifyDate }}</p>
+        <p class="about-line">修改内容：新增游戏修改器、主动操作与时间流速控制、移动端竖屏自适应等。</p>
+        <p class="about-line">版本号：{{ appVersion }}</p>
+        <p class="about-line">更新日期：{{ updateDate }}</p>
+        <p class="about-line">
+          开源地址：<a :href="forkRepo" target="_blank" rel="noopener noreferrer">{{ forkRepo }}</a>
+        </p>
+        <p class="about-line">{{ gameName }}（作弊器版）&copy; 2026</p>
         <p class="about-line">修改助力：感谢 {{ aiAssistant }}（AI 编程助手）与模型 {{ aiModel }} 协助完成本次修改。</p>
       </div>
       <template #footer>
@@ -148,6 +167,9 @@ body {
   z-index: 3;
   background-color: var(--el-color-primary);
   box-shadow: 0px 5px 40px 0px rgba(17, 58, 93, .1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .app-logo {
@@ -159,6 +181,16 @@ body {
   padding: 0 20px;
   box-sizing: border-box;
   color: var(--el-color-white)
+}
+
+.more-button {
+  --el-button-bg-color: transparent;
+  --el-button-text-color: var(--el-color-white);
+  --el-button-border-color: rgba(255, 255, 255, 0.6);
+  --el-button-hover-bg-color: rgba(255, 255, 255, 0.2);
+  --el-button-hover-text-color: var(--el-color-white);
+  --el-button-hover-border-color: var(--el-color-white);
+  margin-right: 12px;
 }
 
 .app-logo h1 {
@@ -204,14 +236,6 @@ body {
   margin-top: var(--app-header-height);
 }
 
-.app-footer {
-  text-align: center;
-  padding: 10px;
-  font-size: 0.8rem;
-  background-color: var(--el-bg-color);
-  color: var(--el-text-color-secondary);
-}
-
 @media (max-width: 768px) {
   .app-logo {
     padding: 0 12px;
@@ -222,9 +246,14 @@ body {
     font-size: 1rem;
   }
 
-  .about-button {
+  .about-button,
+  .more-button {
     padding: 4px 8px;
     font-size: 11px;
+  }
+
+  .more-button {
+    margin-right: 8px;
   }
 }
 </style>
