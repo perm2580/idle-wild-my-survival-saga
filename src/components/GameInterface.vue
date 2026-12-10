@@ -645,26 +645,41 @@ const vwClock = computed(() => {
 	return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`
 })
 
-// 固定区资源横条（基础 + 常用高级，后续加资源只需在此追加）
-const vwResources = computed(() => {
-	const defs = [
-		{ key: 'food', name: '食物', icon: '🍖' },
-		{ key: 'water', name: '水', icon: '💧' },
-		{ key: 'wood', name: '木材', icon: '🌲' },
-		{ key: 'stone', name: '石头', icon: '🗿' },
-		{ key: 'herb', name: '草药', icon: '🌿' },
-		{ key: 'metal', name: '金属', icon: '⚙️' },
-		{ key: 'fuel', name: '燃料', icon: '⛽' },
-		{ key: 'medicine', name: '药品', icon: '💊' }
-	]
-	return defs.map((d) => ({ ...d, amount: Math.ceil(gameStore.resources[d.key] || 0) }))
-})
+// 固定区资源横条：覆盖 gameStore 全部 16 种资源，完整显示
+const VW_RESOURCE_DEFS = [
+	{ key: 'food', name: '食物', icon: '🍖' },
+	{ key: 'water', name: '水', icon: '💧' },
+	{ key: 'wood', name: '木材', icon: '🌲' },
+	{ key: 'stone', name: '石头', icon: '🗿' },
+	{ key: 'herb', name: '草药', icon: '🌿' },
+	{ key: 'rare_herb', name: '稀有草药', icon: '🌱' },
+	{ key: 'metal', name: '金属', icon: '⚙️' },
+	{ key: 'medicine', name: '药品', icon: '💊' },
+	{ key: 'tools', name: '工具', icon: '🔨' },
+	{ key: 'parts', name: '零件', icon: '🔧' },
+	{ key: 'advanced_parts', name: '高级零件', icon: '🛠️' },
+	{ key: 'electronic_components', name: '电子元件', icon: '🔌' },
+	{ key: 'fuel', name: '燃料', icon: '⛽' },
+	{ key: 'crystal', name: '水晶', icon: '💎' },
+	{ key: 'ancientRelic', name: '古代遗物', icon: '🏺' },
+	{ key: 'techFragment', name: '科技碎片', icon: '💾' }
+]
+const vwResources = computed(() => VW_RESOURCE_DEFS.map((d) => ({
+	...d,
+	amount: Math.ceil(gameStore.resources[d.key] || 0)
+})))
 
 // 滚动时收缩固定区：加滞回区间，避免临界点抖动（展开阈值 28 / 收起阈值 8）
+// 同时给根元素切换 vw-compact，让个人信息卡片等跟随固定区一起缩小
 const onVwScroll = () => {
 	const y = window.scrollY || document.documentElement.scrollTop || 0
-	if (!isCompact.value && y > 28) isCompact.value = true
-	else if (isCompact.value && y < 8) isCompact.value = false
+	if (!isCompact.value && y > 28) {
+		isCompact.value = true
+		document.documentElement.classList.add('vw-compact')
+	} else if (isCompact.value && y < 8) {
+		isCompact.value = false
+		document.documentElement.classList.remove('vw-compact')
+	}
 }
 
 // 控制栏动作
@@ -690,6 +705,7 @@ onUnmounted(() => {
 	window.removeEventListener('beforeunload', handleBeforeUnload)
 	window.removeEventListener('scroll', onVwScroll)
 	window.removeEventListener('app:open-more', onAppOpenMore)
+	document.documentElement.classList.remove('vw-compact')
 })
 </script>
 
@@ -727,7 +743,7 @@ onUnmounted(() => {
 					</button>
 					<div v-if="speedMenuVisible" class="env-speed-menu" @click.stop>
 						<div class="speed-menu-title">时间流速</div>
-						<button v-for="s in [2, 5, 10, 20]" :key="s" class="speed-menu-item"
+						<button v-for="s in [1, 2, 5, 10, 20]" :key="s" class="speed-menu-item"
 							:class="{ active: currentSpeed === s }" @click="setSpeed(s)">{{ s }}x</button>
 					</div>
 				</div>
@@ -739,7 +755,6 @@ onUnmounted(() => {
 					<span class="res-text">{{ r.name }}</span>
 					<span class="res-num">{{ r.amount }}</span>
 				</div>
-				<div class="vw-res-cell res-more">＋更多</div>
 			</div>
 		</div>
 
@@ -843,9 +858,6 @@ onUnmounted(() => {
 		<!-- 「更多」抽屉：收纳次要入口（顶部标题栏按钮触发；开源链接已并入「关于」） -->
 		<el-drawer v-model="vwMoreVisible" direction="rtl" size="86%" title="更多" class="vw-more-drawer">
 			<div class="vw-more-list">
-				<button class="vw-more-item" @click="openVwModifier">
-					<span>🪄</span>修改器
-				</button>
 				<button class="vw-more-item" :disabled="gameState !== 'playing'" @click="saveGame">
 					<span>💾</span>保存数据
 				</button>
@@ -1030,6 +1042,7 @@ onUnmounted(() => {
 		position: sticky; top: var(--app-header-height);
 		z-index: 12; background: var(--el-bg-color-overlay);
 		box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
+		width: 100%; max-width: 100vw; overflow: hidden;
 	}
 
 	/* ① 控制栏：右对齐 3 按钮 */
@@ -1052,8 +1065,10 @@ onUnmounted(() => {
 	.vw-env-card {
 		display: flex; align-items: center; gap: 8px;
 		height: 38px; padding: 0 11px; font-size: 12px; font-weight: 600; white-space: nowrap;
+		width: 100%; max-width: 100%; overflow: hidden;
 		border-bottom: 1px solid var(--el-border-color-lighter);
 	}
+	.vw-env-card>span { flex: none; }
 	.env-day { font-weight: 700; }
 	.env-season { color: var(--el-color-success); }
 	.env-weather { background: var(--el-color-warning-light-9); color: var(--el-color-warning); border-radius: 10px; padding: 2px 8px; font-size: 11px; }
@@ -1082,20 +1097,20 @@ onUnmounted(() => {
 	.speed-menu-item:hover { background: var(--el-fill-color-light); }
 	.speed-menu-item.active { background: var(--el-color-primary); color: #fff; font-weight: 700; }
 
-	/* ③ 物资信息卡片：3 列多行 */
+	/* ③ 物资信息卡片：2 列多行，完整显示 16 种资源；每格 图标左 / 文字中 / 数值右 */
 	.vw-res-card {
-		display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+		display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
 		padding: 6px 9px 8px;
 	}
 	.vw-res-cell {
-		display: flex; flex-direction: column; align-items: center; justify-content: center;
-		height: 38px; border-radius: 9px; background: var(--el-fill-color-light);
+		display: flex; flex-direction: row; align-items: center; gap: 5px;
+		min-width: 0; height: 30px; padding: 0 8px;
+		border-radius: 9px; background: var(--el-fill-color-light);
 		border: 1px solid var(--el-border-color-lighter);
 	}
-	.vw-res-cell .res-icon { font-size: 16px; line-height: 1; }
-	.vw-res-cell .res-text { display: none; font-size: 9px; color: var(--el-text-color-secondary); }
-	.vw-res-cell .res-num { font-size: 11px; font-weight: 800; }
-	.vw-res-cell.res-more { background: transparent; border-style: dashed; color: var(--el-text-color-placeholder); font-size: 10px; }
+	.vw-res-cell .res-icon { flex: none; font-size: 15px; line-height: 1; width: 18px; text-align: center; }
+	.vw-res-cell .res-text { flex: 1; min-width: 0; font-size: 10px; color: var(--el-text-color-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.vw-res-cell .res-num { flex: none; font-size: 11px; font-weight: 800; color: var(--el-color-primary); }
 
 	/* 紧凑态：高度/间距全部写死为固定值，不用 transition，避免滚动抖动；
 	   资源图标切成文字标签 */
@@ -1106,11 +1121,11 @@ onUnmounted(() => {
 	.vw-fixed.compact .env-weather { font-size: 9px; padding: 1px 6px; }
 	.vw-fixed.compact .env-clock { font-size: 11px; }
 	.vw-fixed.compact .env-speed-btn { padding: 1px 6px; font-size: 10px; }
-	.vw-fixed.compact .vw-res-card { padding: 3px 9px 4px; gap: 3px; }
-	.vw-fixed.compact .vw-res-cell { height: 18px; flex-direction: row; gap: 5px; }
-	.vw-fixed.compact .vw-res-cell .res-icon { display: none; }
-	.vw-fixed.compact .vw-res-cell .res-text { display: inline; font-size: 10px; font-weight: 700; color: var(--el-text-color-primary); }
-	.vw-fixed.compact .vw-res-cell.res-more { display: none; }
+	.vw-fixed.compact .vw-res-card { padding: 3px 9px 4px; gap: 2px; }
+	.vw-fixed.compact .vw-res-cell { height: 17px; padding: 0 6px; gap: 4px; }
+	.vw-fixed.compact .vw-res-cell .res-icon { font-size: 11px; width: 13px; }
+	.vw-fixed.compact .vw-res-cell .res-text { font-size: 9px; font-weight: 700; color: var(--el-text-color-primary); }
+	.vw-fixed.compact .vw-res-cell .res-num { font-size: 9px; }
 
 	/* 竖屏下原顶部按钮行不再需要（已进控制栏 / 更多 / 关于） */
 	.game-header { display: none; }
