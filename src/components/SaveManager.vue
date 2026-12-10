@@ -220,15 +220,7 @@ const handleRebirth = async () => {
 
 <template>
   <div class="save-manager">
-    <!-- 页面边缘入口 -->
-    <button class="edge-trigger" type="button" title="更多" @click="openDrawer">
-      <el-icon>
-        <MoreFilled />
-      </el-icon>
-      <span>更多</span>
-    </button>
-
-    <!-- 存档管理抽屉 -->
+    <!-- 存档管理抽屉（入口已统一到顶部控制栏的「存档」按钮） -->
     <el-drawer v-model="drawerVisible" :size="drawerSize" direction="rtl" :close-on-click-modal="true">
       <template #header>
         <div class="drawer-header">
