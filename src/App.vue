@@ -21,8 +21,8 @@ const originalRepo = 'https://github.com/setube/idle-wild-my-survival-saga'
 const forkRepo = 'https://github.com/perm2580/idle-wild-my-survival-saga'
 const licenseName = '知识共享署名-非商业性使用 4.0 国际许可协议（CC BY-NC 4.0）'
 const licenseUrl = 'https://creativecommons.org/licenses/by-nc/4.0/'
-const aiAssistant = 'TraeCode'
-const aiModel = 'DeepSeek-V4.1-Flash'
+const aiAssistant = 'TRAE + DeepSeek-v4.1-flash + seed-code'
+const aiModel = 'Hunyuan（Hy4 flash）'
 
 // 视口宽度，用于浮窗自适应
 const viewportWidth = ref(window.innerWidth)
@@ -34,11 +34,6 @@ onUnmounted(() => window.removeEventListener('resize', onViewportResize))
 
 // 手机端占满可用宽度，桌面端固定 520px
 const aboutWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '520px'))
-
-// 新标签页打开原版地址
-const openOriginal = () => {
-  window.open(originalRepo, '_blank', 'noopener,noreferrer')
-}
 
 // 顶部标题栏的「更多」按钮：通知游戏组件打开更多抽屉
 const openMore = () => window.dispatchEvent(new CustomEvent('app:open-more'))
@@ -87,11 +82,9 @@ const openMore = () => window.dispatchEvent(new CustomEvent('app:open-more'))
           开源地址：<a :href="forkRepo" target="_blank" rel="noopener noreferrer">{{ forkRepo }}</a>
         </p>
         <p class="about-line">{{ gameName }}（作弊器版）&copy; 2026</p>
-        <p class="about-line">修改助力：感谢 {{ aiAssistant }}（AI 编程助手）与模型 {{ aiModel }} 协助完成本次修改。</p>
+        <p class="about-line">修改助力：感谢 {{ aiAssistant }} 协助完成本次修改。</p>
+        <p class="about-line">AI 助手：{{ aiModel }}</p>
       </div>
-      <template #footer>
-        <el-button type="primary" @click="openOriginal">原版</el-button>
-      </template>
     </el-dialog>
   </div>
 </template>
@@ -116,10 +109,25 @@ html.dark {
 body {
   margin: 0;
   padding: 0;
+  /* 禁止横向溢出：杜绝手机端左右晃动 */
+  overflow-x: hidden;
+  max-width: 100vw;
   font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
   background-color: var(--app-bg-color);
   color: var(--app-text-color);
   transition: background-color 0.3s, color 0.3s;
+}
+
+html {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+/* 所有盒模型统一 border-box，避免宽度被 padding 撑破导致横向溢出 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 ::-webkit-scrollbar {
@@ -158,11 +166,15 @@ body {
 .app-container {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
 }
 
 .app-header {
   position: fixed;
   width: 100%;
+  max-width: 100vw;
   height: var(--app-header-height);
   z-index: 3;
   background-color: var(--el-color-primary);
