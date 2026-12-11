@@ -216,6 +216,8 @@ export const useGameStore = defineStore('game', {
     },
     // 游戏状态
     gameState: 'playing', // playing, paused, gameover
+    // 是否在休息（庇护所内）：降低消耗、加快恢复
+    resting: false,
     // 当前选中的手动档位（1-5），仅本地记忆，不写入存档内容
     currentSlot: readStoredSlot(),
     // 服务端存档服务是否可用（不可用时降级为 localStorage）
@@ -249,8 +251,37 @@ export const useGameStore = defineStore('game', {
     clockSpeed: (state) => (state.gameTime.modifierOpen ? 1 : (state.gameTime.timeScale > 0 ? state.gameTime.timeScale : 1)),
     // 主动操作的实际倍速（修改器打开时强制 1 倍速）
     playerActionSpeed: (state) => (state.gameTime.modifierOpen ? 1 : (state.gameTime.activitySpeed > 0 ? state.gameTime.activitySpeed : 1)),
+    // 是否拥有庇护所（任意等级，含后续同名升级）
+    hasShelter: (state) => state.buildings.some((b) => b.id === 'shelter' && (b.level || 1) >= 1),
+    // 是否允许开始休息：20:00 至次日 7:00（含 20 点、不含 7 点）
+    canRest: (state) => state.gameTime.hour >= 20 || state.gameTime.hour < 7,
+    // 是否可执行主动动作（休息中或暂停/结束时禁止）
+    canAct: (state) => state.gameState === 'playing' && !state.resting,
   },
   actions: {
+    // 切换休息状态（前置：拥有庇护所；且仅在 20:00–次日7:00 可开始）
+    toggleRest() {
+      if (!this.hasShelter) {
+        this.addToEventLog('需要先建造庇护所才能休息')
+        return false
+      }
+      // 结束休息随时允许；开始休息必须在夜间时段
+      if (!this.resting && !this.canRest) {
+        this.addToEventLog('只能在晚上20点到次日7点之间休息')
+        return false
+      }
+      this.resting = !this.resting
+      this.addToEventLog(this.resting ? '你在庇护所中休息下来，消耗降低、恢复加快' : '你结束了休息，继续活动')
+      this.saveGame()
+      return true
+    },
+    // 到点自动结束休息（7:00 起床）
+    autoEndRestIfNeeded() {
+      if (this.resting && this.gameTime.hour >= 7 && this.gameTime.hour < 20) {
+        this.resting = false
+        this.addToEventLog('天亮了，你结束了休息，开始新的一天')
+      }
+    },
     // 按当前主动操作倍速把「秒」换算成实际需要的毫秒（倍速越高，实际耗时越短）
     scaledDurationMs(seconds) {
       return Math.max(1, Math.round((seconds * 1000) / this.playerActionSpeed))

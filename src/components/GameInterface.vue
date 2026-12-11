@@ -375,14 +375,23 @@ const dailyUpdate = () => {
 
 // 每小时更新
 const hourlyUpdate = () => {
+	// 到早上7点自动结束休息
+	gameStore.autoEndRestIfNeeded()
 	// 应用天气效果
 	applyWeatherEffects()
-	// 消耗基本资源（考虑天气和技能影响）
+	// 休息状态：降低消耗、加快恢复（需庇护所，UI 已限制，这里兜底校验）
+	const isResting = gameStore.resting && gameStore.hasShelter
+	// 消耗基本资源（考虑天气、技能和休息影响）
 	let waterConsumptionRate = 1 * gameStore.weather.effects.waterConsumption
 	let foodConsumptionRate = 1 * gameStore.weather.effects.foodConsumption
 	// 应用技能效果 - 水和食物消耗减少
 	if (gameStore.skillTreeEffects.waterConsumption < 0) waterConsumptionRate *= (1 + gameStore.skillTreeEffects.waterConsumption) // 负值表示减少消耗
 	if (gameStore.skillTreeEffects.foodConsumption < 0) foodConsumptionRate *= (1 + gameStore.skillTreeEffects.foodConsumption) // 负值表示减少消耗
+	// 休息时消耗降低 30%
+	if (isResting) {
+		waterConsumptionRate *= 0.7
+		foodConsumptionRate *= 0.7
+	}
 	const waterConsumption = Math.max(1, Math.ceil(waterConsumptionRate)) // 至少消耗1点
 	const foodConsumption = Math.max(1, Math.ceil(foodConsumptionRate)) // 至少消耗1点
 	gameStore.consumeResource('water', waterConsumption)
@@ -395,12 +404,18 @@ const hourlyUpdate = () => {
 	baseEnergyRecovery = gameStore.gameTime.hour >= 22 || gameStore.gameTime.hour <= 6 ? 0.05 : 0.01
 	// 应用天气对体力恢复的影响
 	if (gameStore.weather.current === 'hot' || gameStore.weather.current === 'cold') baseEnergyRecovery *= 0.8 // 极端天气减少体力恢复
+	// 休息时体力恢复翻倍
+	if (isResting) baseEnergyRecovery *= 2
 	// 应用基础体力恢复
 	gameStore.player.energy = Math.min(gameStore.player.energy + gameStore.player.maxEnergy * baseEnergyRecovery, gameStore.player.maxEnergy)
 	// 应用技能中的健康恢复效果
 	if (gameStore.skillTreeEffects.healthRecovery > 0) {
 		const healthRecovery = Math.floor(gameStore.player.maxHealth * 0.01 * gameStore.skillTreeEffects.healthRecovery)
 		gameStore.player.health = Math.min(gameStore.player.health + healthRecovery, gameStore.player.maxHealth)
+	}
+	// 休息时额外缓慢恢复健康（每小时 1%）
+	if (isResting) {
+		gameStore.player.health = Math.min(gameStore.player.health + gameStore.player.maxHealth * 0.01, gameStore.player.maxHealth)
 	}
 	// 检查资源状态并影响健康
 	if (gameStore.resources.food == 0 || gameStore.resources.water == 0) {
@@ -629,6 +644,8 @@ onMounted(() => {
 	window.addEventListener('resize', onViewportResize)
 	window.addEventListener('orientationchange', onViewportResize)
 	initGame()
+	// 加载存档后校验休息时段（白天不应仍处于休息状态）
+	gameStore.autoEndRestIfNeeded()
 	window.addEventListener('beforeunload', handleBeforeUnload)
 })
 

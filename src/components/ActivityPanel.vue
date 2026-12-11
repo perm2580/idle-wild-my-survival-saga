@@ -515,7 +515,7 @@ const toggleLayoutMode = () => {
             <el-progress :percentage="getActivityProgress(activity)" :stroke-width="10" :show-text="false" />
             <div class="activity-actions">
               <el-button style="width: 100%;margin-top: 5px;" type="danger" size="small"
-                @click="cancelActivity(activity.id)" :disabled="gameStore.gameState !== 'playing'">
+                @click="cancelActivity(activity.id)" :disabled="!gameStore.canAct">
                 取消
               </el-button>
             </div>
@@ -528,7 +528,7 @@ const toggleLayoutMode = () => {
             <el-progress :percentage="0" :stroke-width="10" :show-text="false" status="warning" />
             <div class="activity-actions">
               <el-button style="width: 100%;margin-top: 5px;" type="danger" size="small"
-                @click="cancelActivity(activity.id)" :disabled="gameStore.gameState !== 'playing'">
+                @click="cancelActivity(activity.id)" :disabled="!gameStore.canAct">
                 取消
               </el-button>
             </div>
@@ -539,6 +539,17 @@ const toggleLayoutMode = () => {
     <div class="available-activities">
       <h4 class="available-activities-header">
         <span>可用活动</span>
+        <el-button
+          v-if="gameStore.hasShelter"
+          size="small"
+          :type="gameStore.resting ? 'warning' : 'success'"
+          @click="gameStore.toggleRest()"
+          :disabled="!gameStore.resting && !gameStore.canRest"
+          :title="!gameStore.canRest ? '仅在20:00–次日7:00可休息' : (gameStore.resting ? '结束休息' : '开始休息（消耗降低、恢复加快，期间无法主动行动）')"
+          style="margin-right:8px"
+        >
+          {{ gameStore.resting ? '🛌 结束休息(7点自动结束)' : (gameStore.canRest ? '🛌 开始休息' : '🌙 休息(20点后)') }}
+        </el-button>
         <el-button
           size="small"
           link
@@ -569,7 +580,7 @@ const toggleLayoutMode = () => {
                   </span>
                   <div class="activity-actions">
                     <el-button type="primary" size="small" @click="startActivity(recipe.id)"
-                      :disabled="!hasEnoughResources(recipe) || gameStore.gameState !== 'playing'">
+                      :disabled="!hasEnoughResources(recipe) || !gameStore.canAct">
                       {{ hasEnoughResources(recipe) ? '开始' : '资源不足' }}
                     </el-button>
                   </div>
@@ -597,7 +608,7 @@ const toggleLayoutMode = () => {
                   </span>
                   <div class="activity-actions">
                     <el-button type="primary" size="small" @click="startActivity(recipe.id)"
-                      :disabled="!hasEnoughResources(recipe) || gameStore.gameState !== 'playing'">
+                      :disabled="!hasEnoughResources(recipe) || !gameStore.canAct">
                       {{ hasEnoughResources(recipe) ? '开始' : '资源不足' }}
                     </el-button>
                   </div>

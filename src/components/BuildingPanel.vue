@@ -355,7 +355,7 @@ onUnmounted(() => {
               <div class="building-time">剩余: {{ getBuildingRemainingTime(activity) }}</div>
             </div>
             <el-progress :percentage="getBuildingProgress(activity)" :stroke-width="10" :show-text="false" />
-            <el-button type="danger" size="small" :disabled="gameStore.gameState !== 'playing'"
+            <el-button type="danger" size="small" :disabled="!gameStore.canAct"
               @click="cancelBuilding(activity.id)" style="width: 100%; margin-top: 10px;">
               取消建造
             </el-button>
@@ -366,7 +366,7 @@ onUnmounted(() => {
               <div class="building-time">等待中</div>
             </div>
             <el-progress :percentage="0" :stroke-width="10" :show-text="false" status="warning" />
-            <el-button type="danger" size="small" :disabled="gameStore.gameState !== 'playing'"
+            <el-button type="danger" size="small" :disabled="!gameStore.canAct"
               @click="cancelBuilding(activity.id)" style="width: 100%; margin-top: 10px;">
               取消队列
             </el-button>
@@ -403,7 +403,7 @@ onUnmounted(() => {
               </template>
             </el-descriptions>
             <el-button type="primary" style="width: 100%;"
-              :disabled="!canBuildOrUpgrade(building) || gameStore.gameState !== 'playing'"
+              :disabled="!canBuildOrUpgrade(building) || !gameStore.canAct"
               :loading="isBuilding(building.id)" @click="buildOrUpgrade(building)" class="build-button">
               {{ getBuildingLevel(building.id) === 0 ? '建造' : '升级' }}
             </el-button>

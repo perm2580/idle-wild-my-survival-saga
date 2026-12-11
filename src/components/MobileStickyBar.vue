@@ -1,10 +1,14 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGameStore } from '../stores/gameStore'
 
 const gameStore = useGameStore()
 
 const emit = defineEmits(['save', 'layout'])
+
+// ====== 折叠详情区：显示 PC 端有、手机常驻区未展示的更多信息 ======
+const showMore = ref(false)
+const toggleMore = () => { showMore.value = !showMore.value }
 
 // ====== Card 1: 设置栏 ======
 const paused = computed(() => gameStore.gameState === 'paused')
@@ -63,19 +67,104 @@ const hpPct = computed(() => Math.max(0, Math.min(100, (hp.value / hpMax.value) 
 const epPct = computed(() => Math.max(0, Math.min(100, (ep.value / epMax.value) * 100)))
 const expPct = computed(() => Math.max(0, Math.min(100, (exp.value / expNext.value) * 100)))
 
-// ====== Card 4: 资源卡 ======
-const resOrder = ['food', 'water', 'wood', 'stone', 'metal', 'herb', 'medicine', 'tools', 'parts', 'fuel']
-const resEmoji = { food:'🍖', water:'💧', wood:'🌲', stone:'🗿', metal:'⚙️', herb:'🌿', medicine:'💊', tools:'🔨', parts:'🛠️', fuel:'⛽' }
-const resNames = { food:'食物', water:'水', wood:'木材', stone:'石头', metal:'金属', herb:'草药', medicine:'药品', tools:'工具', parts:'零件', fuel:'燃料' }
-const resItems = computed(() => resOrder.map(k => ({
-  key: k,
-  emoji: resEmoji[k],
-  name: resNames[k] || gameStore.getResourceName?.(k) || k,
-  val: num(gameStore.resources?.[k] ?? 0),
-  max: Math.max(1, num(gameStore.resourceLimits?.[k] ?? 20)),
-})))
+// ====== Card 4: 资源卡（完整物资信息，与 PC 端 ResourcePanel 对齐：基础/高级/特殊 共16种） ======
+// 分组顺序与图标、名称均对齐 ResourcePanel.vue，确保手机端也能看到全部物资
+const resGroups = computed(() => {
+  const groups = [
+    {
+      label: '基础资源',
+      items: [
+        { key: 'food', emoji: '🍖', name: '食物' },
+        { key: 'water', emoji: '💧', name: '水' },
+        { key: 'wood', emoji: '🌲', name: '木材' },
+        { key: 'stone', emoji: '🗿', name: '石头' },
+        { key: 'metal', emoji: '⚙️', name: '金属' },
+        { key: 'herb', emoji: '🌿', name: '草药' },
+        { key: 'rare_herb', emoji: '🌱', name: '稀有草药' },
+      ],
+    },
+    {
+      label: '高级资源',
+      items: [
+        { key: 'medicine', emoji: '💊', name: '药品' },
+        { key: 'tools', emoji: '🔨', name: '工具' },
+        { key: 'parts', emoji: '🛠️', name: '零件' },
+        { key: 'advanced_parts', emoji: '🔧', name: '高级零件' },
+        { key: 'electronic_components', emoji: '🔌', name: '电子元件' },
+        { key: 'fuel', emoji: '⛽', name: '燃料' },
+      ],
+    },
+    {
+      label: '特殊资源',
+      items: [
+        { key: 'crystal', emoji: '💎', name: '水晶' },
+        { key: 'ancientRelic', emoji: '🏺', name: '古代遗物' },
+        { key: 'techFragment', emoji: '💾', name: '科技碎片' },
+      ],
+    },
+  ]
+  // 补齐每张卡的当前值与上限
+  return groups.map(group => ({
+    ...group,
+    items: group.items.map(item => ({
+      ...item,
+      val: num(gameStore.resources?.[item.key] ?? 0),
+      max: Math.max(1, num(gameStore.resourceLimits?.[item.key] ?? 20)),
+    })),
+  }))
+})
 
 const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
+
+// ====== 折叠区数据（对齐 PC 端展示） ======
+// 季节进度：与 TimeControl 一致（每季 30 天）
+const seasonLength = computed(() => gameStore.season?.seasonLength || 30)
+const seasonProgress = computed(() => {
+  const p = ((day.value - 1) % seasonLength.value) / seasonLength.value * 100
+  return Math.max(0, Math.min(100, p))
+})
+// 时间段：与 TimeControl 的 dayPeriod 一致
+const dayPeriod = computed(() => {
+  const h = hour.value
+  if (h >= 5 && h < 9) return { icon: '🌅', text: '早晨' }
+  if (h >= 9 && h < 17) return { icon: '☀️', text: '白天' }
+  if (h >= 17 && h < 21) return { icon: '🌇', text: '傍晚' }
+  return { icon: '🌙', text: '夜晚' }
+})
+// 天气四项倍率
+const weatherEff = computed(() => {
+  const e = gameStore.weather?.effects || {}
+  const fmt = (v) => (v == null ? '1.0' : Number(v).toFixed(1))
+  return {
+    gathering: fmt(e.gatheringEfficiency ?? 1),
+    energy: fmt(e.energyConsumption ?? 1),
+    water: fmt(e.waterConsumption ?? 1),
+    food: fmt(e.foodConsumption ?? 1),
+  }
+})
+// 天气下次变化倒计时（游戏内小时）
+const weatherCountdown = computed(() => {
+  const w = gameStore.weather || {}
+  const cdH = (w.nextChangeDay || 1) * 24 + (w.nextChangeHour || 0) - (day.value * 24 + hour.value)
+  return cdH > 0 ? cdH : 0
+})
+// 健康/体力状态文字（对齐 PlayerStatus）
+const healthStatusText = computed(() => {
+  const p = hpPct.value
+  return p > 70 ? '健康' : p > 30 ? '受伤' : '危险'
+})
+const energyStatusText = computed(() => {
+  const p = epPct.value
+  return p > 70 ? '精力充沛' : p > 30 ? '有些疲惫' : '精疲力尽'
+})
+// 生存天数 / 四季循环
+const survivalDays = computed(() => gameStore.player?.days ?? 0)
+const seasonCycles = computed(() => Math.floor(survivalDays.value / 120))
+// 随机事件：今日是否已触发（activeEvent 在各端组件内部，这里显示今日触发标记）
+const eventTriggered = computed(() => gameStore.eventTriggered)
+// 休息状态（开关按钮在活动页，此处只展示状态）
+const hasShelter = computed(() => gameStore.hasShelter)
+const isResting = computed(() => !!gameStore.resting)
 </script>
 
 <template>
@@ -119,17 +208,55 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
       </div>
     </div>
 
-    <!-- Card 4: 资源卡（图标左对齐 + 右侧小字：名称在上、数值在下） -->
-    <div class="msb-card c-res">
-      <div class="sres" v-for="r in resItems" :key="r.key">
-        <div class="sres-row">
-          <span class="si">{{ r.emoji }}</span>
-          <span class="st">
-            <span class="sn">{{ r.name }}</span>
-            <span class="sv">{{ r.val }}/{{ r.max }}</span>
-          </span>
+    <!-- 折叠按钮：展开/收起更多信息（休息、季节进度、天气倍率、状态、随机事件等） -->
+    <button class="more-toggle" @click="toggleMore" :aria-expanded="showMore">
+      <span>{{ showMore ? '▲ 收起更多信息' : '▼ 展开更多信息（休息 / 状态 / 天气详情）' }}</span>
+      <span v-if="isResting" class="resting-badge">🛌 休息中</span>
+    </button>
+
+    <!-- 展开区：PC 端有、手机常驻区未展示的数据 -->
+    <div class="msb-card c-more" v-if="showMore">
+      <div class="more-grid">
+        <div class="more-item"><span class="mi">🛌</span><span class="ml">休息</span>
+          <span class="mv">{{ isResting ? '休息中·7点结束' : (hasShelter ? '活动页开启' : '需庇护所') }}</span>
         </div>
-        <div class="bar"><div class="fill" :style="{width: resPct(r).toFixed(0)+'%'}"></div></div>
+        <div class="more-item"><span class="mi">📅</span><span class="ml">生存</span><span class="mv">{{ survivalDays }}天 · {{ seasonCycles }}轮</span></div>
+        <div class="more-item"><span class="mi">🌗</span><span class="ml">时段</span><span class="mv">{{ dayPeriod.icon }} {{ dayPeriod.text }}</span></div>
+        <div class="more-item"><span class="mi">❄️</span><span class="ml">季节进度</span>
+          <span class="mbar"><span :style="{width: seasonProgress.toFixed(0)+'%'}"></span></span>
+          <span class="mv">{{ seasonProgress.toFixed(0) }}%</span>
+        </div>
+        <div class="more-item"><span class="mi">❤️</span><span class="ml">健康状态</span><span class="mv">{{ healthStatusText }}</span></div>
+        <div class="more-item"><span class="mi">⚡</span><span class="ml">体力状态</span><span class="mv">{{ energyStatusText }}</span></div>
+        <div class="more-item"><span class="mi">🌪️</span><span class="ml">随机事件</span><span class="mv">{{ eventTriggered ? '今日已触发' : '今日未触发' }}</span></div>
+      </div>
+      <div class="weather-detail">
+        <span class="wd-title">🌤️ 天气详情（{{ weatherNames[gameStore.weather?.current] || '晴朗' }} · {{ weatherCountdown }}h 后变化）</span>
+        <div class="wd-grid">
+          <span>采集 ×{{ weatherEff.gathering }}</span>
+          <span>体力消耗 ×{{ weatherEff.energy }}</span>
+          <span>水消耗 ×{{ weatherEff.water }}</span>
+          <span>食物消耗 ×{{ weatherEff.food }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4: 资源卡（完整物资信息：基础/高级/特殊 三组，图标左对齐 + 右侧小字：名称在上、数值在下） -->
+    <div class="msb-card c-res">
+      <div class="res-section" v-for="group in resGroups" :key="group.label">
+        <div class="res-section-title">{{ group.label }}</div>
+        <div class="res-grid">
+          <div class="sres" v-for="r in group.items" :key="r.key">
+            <div class="sres-row">
+              <span class="si">{{ r.emoji }}</span>
+              <span class="st">
+                <span class="sn">{{ r.name }}</span>
+                <span class="sv">{{ r.val }}/{{ r.max }}</span>
+              </span>
+            </div>
+            <div class="bar"><div class="fill" :style="{width: resPct(r).toFixed(0)+'%'}"></div></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -179,8 +306,14 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 .bar-fill.ep { background: linear-gradient(90deg, #ffa502, #ff7f00); }
 .bar-fill.xp { background: linear-gradient(90deg, #ffd54f, #ff8f00); }
 
-/* 资源卡：图标左对齐，右侧小号文字，同一格内 */
-.c-res { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+/* 资源卡：完整物资信息，按基础/高级/特殊分组，每组 4 列紧凑网格 */
+.c-res { display: flex; flex-direction: column; gap: 5px; }
+.res-section { display: flex; flex-direction: column; gap: 3px; }
+.res-section-title {
+  font-size: 9px; line-height: 1; opacity: 0.75; font-weight: 600;
+  padding-left: 2px; border-left: 2px solid rgba(255,255,255,0.6);
+}
+.res-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .sres { background: rgba(255,255,255,0.12); border-radius: 5px; padding: 3px 4px 2px; min-width: 0; }
 .sres-row { display: flex; align-items: center; gap: 3px; min-width: 0; }
 .sres .si { font-size: 15px; line-height: 1; flex: none; }
@@ -189,4 +322,27 @@ const resPct = (r) => Math.max(0, Math.min(100, (r.val / r.max) * 100))
 .sres .sn { font-size: 8px; opacity: 0.8; white-space: nowrap; }
 .sres .bar { height: 3px; background: rgba(255,255,255,0.25); border-radius: 2px; margin-top: 2px; overflow: hidden; }
 .sres .fill { height: 100%; border-radius: 2px; background: #fff; }
+
+/* 折叠按钮：位于固定区中间 */
+.more-toggle {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+  color: #fff; font-size: 10px; padding: 3px 6px; border-radius: 6px; cursor: pointer;
+  line-height: 1.2;
+}
+.more-toggle:active { background: rgba(255,255,255,0.28); }
+.resting-badge { background: #ffa502; color: #fff; border-radius: 8px; padding: 0 6px; font-size: 9px; }
+
+/* 折叠展开区 */
+.c-more { display: flex; flex-direction: column; gap: 5px; }
+.more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
+.more-item { display: flex; align-items: center; gap: 4px; font-size: 10px; min-width: 0; }
+.more-item .mi { flex: none; font-size: 12px; }
+.more-item .ml { opacity: 0.8; flex: none; }
+.more-item .mv { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.more-item .mbar { flex: 1; height: 4px; background: rgba(255,255,255,0.25); border-radius: 2px; overflow: hidden; min-width: 20px; }
+.more-item .mbar > span { display: block; height: 100%; background: #ffe08a; }
+.weather-detail { border-top: 1px solid rgba(255,255,255,0.2); padding-top: 4px; display: flex; flex-direction: column; gap: 3px; }
+.wd-title { font-size: 10px; font-weight: 600; }
+.wd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; font-size: 9px; opacity: 0.92; }
 </style>

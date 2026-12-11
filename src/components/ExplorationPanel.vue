@@ -466,7 +466,7 @@ onUnmounted(() => {
               </div>
             </div>
             <el-progress :percentage="getActivityProgress(activity)" :stroke-width="10" :show-text="false" />
-            <el-button type="danger" size="small" :disabled="gameStore.gameState !== 'playing'"
+            <el-button type="danger" size="small" :disabled="!gameStore.canAct"
               @click="cancelExploration(activity.id)" style="width: 100%; margin-top: 10px;">
               取消探索
             </el-button>
@@ -478,7 +478,7 @@ onUnmounted(() => {
               <div class="exploration-time">等待中</div>
             </div>
             <el-progress :percentage="0" :stroke-width="10" :show-text="false" status="warning" />
-            <el-button type="danger" size="small" :disabled="gameStore.gameState !== 'playing'"
+            <el-button type="danger" size="small" :disabled="!gameStore.canAct"
               @click="cancelExploration(activity.id)" style="width: 100%; margin-top: 10px;">
               取消队列
             </el-button>
@@ -510,7 +510,7 @@ onUnmounted(() => {
           </div>
           <div v-if="selectedRegion === region.id" class="exploration-actions">
             <el-button type="primary" @click="startExploration"
-              :disabled="!canExplore || gameStore.gameState !== 'playing'">
+              :disabled="!canExplore || !gameStore.canAct">
               {{ canExplore ? '开始探索' : '资源不足' }}
             </el-button>
           </div>

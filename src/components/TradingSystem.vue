@@ -209,7 +209,7 @@ const executeSpecialTrade = (trade) => {
 									<div v-if="item.amount && item.amount > 1" class="item-amount">获得: {{ item.amount }}单位</div>
 								</div>
 								<el-button @click="buyItem(item)"
-									:disabled="!canAfford(item.buyPrice) || item.stock <= 0 || gameStore.gameState !== 'playing'"
+									:disabled="!canAfford(item.buyPrice) || item.stock <= 0 || !gameStore.canAct"
 									size="small">
 									购买
 								</el-button>
@@ -229,7 +229,7 @@ const executeSpecialTrade = (trade) => {
 									<div class="item-stock">拥有: {{ gameStore.resources[item.resourceId] }}</div>
 								</div>
 								<el-button @click="sellItem(item)"
-									:disabled="gameStore.resources[item.resourceId] <= 0 || gameStore.gameState !== 'playing'"
+									:disabled="gameStore.resources[item.resourceId] <= 0 || !gameStore.canAct"
 									size="small">
 									出售
 								</el-button>
@@ -262,7 +262,7 @@ const executeSpecialTrade = (trade) => {
 								</div>
 							</div>
 							<el-button @click="executeSpecialTrade(trade)"
-								:disabled="!canExecuteSpecialTrade(trade) || gameStore.gameState !== 'playing'" size="small">
+								:disabled="!canExecuteSpecialTrade(trade) || !gameStore.canAct" size="small">
 								交易
 							</el-button>
 						</div>

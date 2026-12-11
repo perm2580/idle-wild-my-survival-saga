@@ -359,7 +359,7 @@ onUnmounted(() => {
                 </div>
               </div>
               <el-progress :percentage="getActivityProgress(activity)" :stroke-width="10" :show-text="false" />
-              <el-button type="danger" size="small" :disabled="gameStore.gameState !== 'playing'"
+              <el-button type="danger" size="small" :disabled="!gameStore.canAct"
                 @click="cancelResearch(activity.id)" style="width: 100%; margin-top: 10px;">
                 取消研究
               </el-button>
@@ -371,7 +371,7 @@ onUnmounted(() => {
                 <div class="research-time">等待中</div>
               </div>
               <el-progress :percentage="0" :stroke-width="10" :show-text="false" status="warning" />
-              <el-button type="danger" size="small" :disabled="gameStore.gameState !== 'playing'"
+              <el-button type="danger" size="small" :disabled="!gameStore.canAct"
                 @click="cancelResearch(activity.id)" style="width: 100%; margin-top: 10px;">
                 取消队列
               </el-button>
@@ -398,7 +398,7 @@ onUnmounted(() => {
           </div>
           <div class="tech-actions">
             <el-button type="primary" :loading="isLoading(selectedTech)" @click="researchTech"
-              :disabled="!canResearch || gameStore.gameState !== 'playing'">
+              :disabled="!canResearch || !gameStore.canAct">
               {{ canResearch ? '研究' : '资源不足' }}
             </el-button>
           </div>
