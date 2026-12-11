@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useGameStore } from '../stores/gameStore'
 import ResourcePanel from './ResourcePanel.vue'
 import BuildingPanel from './BuildingPanel.vue'
@@ -669,17 +669,19 @@ const vwResources = computed(() => VW_RESOURCE_DEFS.map((d) => ({
 	amount: Math.ceil(gameStore.resources[d.key] || 0)
 })))
 
-// 滚动时收缩固定区：加滞回区间，避免临界点抖动（展开阈值 28 / 收起阈值 8）
-// 同时给根元素切换 vw-compact，让个人信息卡片等跟随固定区一起缩小
-const onVwScroll = () => {
-	const y = window.scrollY || document.documentElement.scrollTop || 0
-	if (!isCompact.value && y > 28) {
-		isCompact.value = true
-		document.documentElement.classList.add('vw-compact')
-	} else if (isCompact.value && y < 8) {
-		isCompact.value = false
-		document.documentElement.classList.remove('vw-compact')
-	}
+// 顶部固定区高度恒定，不随滚动收缩。
+// 旧实现滚动时切换 isCompact 改变 vw-fixed 高度，而它是 sticky 元素、参与文档流，
+// 高度骤变会让文档可滚空间消失、scrollTop 被强制归零，形成"滚动→收缩→归零→展开"的抖动死循环，
+// 导致手机端无法滚动/操作。现在移除滚动切换，固定区始终保持展开态，页面可正常滚动。
+
+// 动态测量固定区高度，写入 CSS 变量给内容区预留 padding-top，避免下方内容被 fixed 固定区遮挡
+const syncVwFixedHeight = () => {
+  if (window.innerWidth > 768) {
+    document.documentElement.style.removeProperty('--vw-fixed-h')
+    return
+  }
+  const el = document.querySelector('.vw-fixed')
+  if (el) document.documentElement.style.setProperty('--vw-fixed-h', `${Math.ceil(el.getBoundingClientRect().height) + 8}px`)
 }
 
 // 控制栏动作
@@ -695,16 +697,17 @@ onMounted(() => {
 	initGame()
 	clickDarkMode()
 	window.addEventListener('beforeunload', handleBeforeUnload)
-	window.addEventListener('scroll', onVwScroll, { passive: true })
 	window.addEventListener('app:open-more', onAppOpenMore)
+	window.addEventListener('resize', syncVwFixedHeight)
+	nextTick(syncVwFixedHeight)
 })
 
 // 组件卸载时清除定时器
 onUnmounted(() => {
 	if (gameTimerId.value) clearInterval(gameTimerId.value)
 	window.removeEventListener('beforeunload', handleBeforeUnload)
-	window.removeEventListener('scroll', onVwScroll)
 	window.removeEventListener('app:open-more', onAppOpenMore)
+	window.removeEventListener('resize', syncVwFixedHeight)
 	document.documentElement.classList.remove('vw-compact')
 })
 </script>
@@ -1033,13 +1036,18 @@ onUnmounted(() => {
 		height: auto;
 		min-height: calc(100dvh - var(--app-header-height));
 		padding: 8px;
+		/* vw-fixed 改为 fixed 脱离文档流，这里预留其高度（展开态恒定约 367px），
+		   避免下方内容被固定区遮挡；--vw-fixed-h 由脚本按实测高度动态写入 */
+		padding-top: var(--vw-fixed-h, 375px);
 	}
 
 	/* 顶部标题栏(App.vue)为最顶；本区在其下 sticky 固定
 	   关键：紧凑态尺寸写死为固定 px，切换只改这一次，不做 height 过渡，避免抖动 */
 	.vw-fixed {
 		display: flex; flex-direction: column;
-		position: sticky; top: var(--app-header-height);
+		/* 固定在视口顶部（标题栏下方）。原 sticky 因 html/body 的 overflow-x:hidden
+		   创建滚动容器而失效，滚动时会跟着滚走，环境信息无法常驻顶部。 */
+		position: fixed; top: var(--app-header-height); left: 0; right: 0;
 		z-index: 12; background: var(--el-bg-color-overlay);
 		box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
 		width: 100%; max-width: 100vw; overflow: hidden;
