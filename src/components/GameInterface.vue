@@ -375,51 +375,61 @@ const dailyUpdate = () => {
 
 // 每小时更新
 const hourlyUpdate = () => {
-	// 到早上7点自动结束休息
+	// 到点自动结束休息：睡眠到 6 点起床、小鼾满 60 游戏分钟醒
 	gameStore.autoEndRestIfNeeded()
 	// 应用天气效果
 	applyWeatherEffects()
-	// 休息状态：降低消耗、加快恢复（需庇护所，UI 已限制，这里兜底校验）
-	const isResting = gameStore.resting && gameStore.hasShelter
+	// 休息模式：'sleep' 睡眠（夜间+庇护所）| 'nap' 小鼾（随时）| 'none'
+	const restMode = gameStore.resting ? gameStore.restMode : 'none'
+	const isSleep = restMode === 'sleep'
+	const isNap = restMode === 'nap'
+	const factor = gameStore.shelterRecoveryFactor // 庇护所等级系数 1/2/3/5/10
 	// 消耗基本资源（考虑天气、技能和休息影响）
 	let waterConsumptionRate = 1 * gameStore.weather.effects.waterConsumption
 	let foodConsumptionRate = 1 * gameStore.weather.effects.foodConsumption
 	// 应用技能效果 - 水和食物消耗减少
-	if (gameStore.skillTreeEffects.waterConsumption < 0) waterConsumptionRate *= (1 + gameStore.skillTreeEffects.waterConsumption) // 负值表示减少消耗
-	if (gameStore.skillTreeEffects.foodConsumption < 0) foodConsumptionRate *= (1 + gameStore.skillTreeEffects.foodConsumption) // 负值表示减少消耗
-	// 休息时消耗降低 30%
-	if (isResting) {
-		waterConsumptionRate *= 0.7
-		foodConsumptionRate *= 0.7
+	if (gameStore.skillTreeEffects.waterConsumption < 0) waterConsumptionRate *= (1 + gameStore.skillTreeEffects.waterConsumption)
+	if (gameStore.skillTreeEffects.foodConsumption < 0) foodConsumptionRate *= (1 + gameStore.skillTreeEffects.foodConsumption)
+	// 睡眠：暂停食物和水消耗；小鼾：小幅减少（×0.85）
+	if (isSleep) {
+		waterConsumptionRate = 0
+		foodConsumptionRate = 0
+	} else if (isNap) {
+		waterConsumptionRate *= 0.85
+		foodConsumptionRate *= 0.85
 	}
-	const waterConsumption = Math.max(1, Math.ceil(waterConsumptionRate)) // 至少消耗1点
-	const foodConsumption = Math.max(1, Math.ceil(foodConsumptionRate)) // 至少消耗1点
-	gameStore.consumeResource('water', waterConsumption)
-	gameStore.consumeResource('food', foodConsumption)
+	const waterConsumption = isSleep ? 0 : Math.max(1, Math.ceil(waterConsumptionRate))
+	const foodConsumption = isSleep ? 0 : Math.max(1, Math.ceil(foodConsumptionRate))
+	if (waterConsumption > 0) gameStore.consumeResource('water', waterConsumption)
+	if (foodConsumption > 0) gameStore.consumeResource('food', foodConsumption)
 	// 应用建筑的小时效果
 	applyBuildingEffectsHourly()
-	// 根据时间段自然恢复体力
-	let baseEnergyRecovery = 0
-	// 夜间休息恢复更多体力
-	baseEnergyRecovery = gameStore.gameTime.hour >= 22 || gameStore.gameTime.hour <= 6 ? 0.05 : 0.01
-	// 应用天气对体力恢复的影响
-	if (gameStore.weather.current === 'hot' || gameStore.weather.current === 'cold') baseEnergyRecovery *= 0.8 // 极端天气减少体力恢复
-	// 休息时体力恢复翻倍
-	if (isResting) baseEnergyRecovery *= 2
-	// 应用基础体力恢复
-	gameStore.player.energy = Math.min(gameStore.player.energy + gameStore.player.maxEnergy * baseEnergyRecovery, gameStore.player.maxEnergy)
-	// 应用技能中的健康恢复效果
+	// ===== 体力恢复 =====
+	let energyGain = 0
+	if (isSleep) {
+		// 睡眠：大幅恢复 +6/h × 庇护所系数
+		energyGain = 6 * factor
+	} else if (isNap) {
+		// 小鼾：小幅恢复 +2/h × 庇护所系数
+		energyGain = 2 * factor
+	} else {
+		// 非休息：按时间段自然恢复
+		energyGain = gameStore.player.maxEnergy * (gameStore.gameTime.hour >= 22 || gameStore.gameTime.hour <= 6 ? 0.05 : 0.01)
+	}
+	// 极端天气降低休息恢复效率
+	if ((isSleep || isNap) && (gameStore.weather.current === 'hot' || gameStore.weather.current === 'cold')) energyGain *= 0.8
+	gameStore.player.energy = Math.min(gameStore.player.energy + energyGain, gameStore.player.maxEnergy)
+	// 技能健康恢复
 	if (gameStore.skillTreeEffects.healthRecovery > 0) {
 		const healthRecovery = Math.floor(gameStore.player.maxHealth * 0.01 * gameStore.skillTreeEffects.healthRecovery)
 		gameStore.player.health = Math.min(gameStore.player.health + healthRecovery, gameStore.player.maxHealth)
 	}
-	// 休息时额外缓慢恢复健康（每小时 1%）
-	if (isResting) {
-		gameStore.player.health = Math.min(gameStore.player.health + gameStore.player.maxHealth * 0.01, gameStore.player.maxHealth)
+	// 睡眠：额外恢复健康 +1/h × 庇护所系数
+	if (isSleep) {
+		gameStore.player.health = Math.min(gameStore.player.health + 1 * factor, gameStore.player.maxHealth)
 	}
-	// 检查资源状态并影响健康
-	if (gameStore.resources.food == 0 || gameStore.resources.water == 0) {
-		// 极端天气下，缺乏资源的影响更严重
+	// 缺食缺水的健康惩罚：睡眠时暂停（睡觉不代表饥饿/口渴恶化）
+	if (!isSleep && (gameStore.resources.food == 0 || gameStore.resources.water == 0)) {
 		let healthPenalty = 0.05
 		if (['hot', 'cold', 'storm'].includes(gameStore.weather.current)) {
 			healthPenalty = 0.08
@@ -644,7 +654,7 @@ onMounted(() => {
 	window.addEventListener('resize', onViewportResize)
 	window.addEventListener('orientationchange', onViewportResize)
 	initGame()
-	// 加载存档后校验休息时段（白天不应仍处于休息状态）
+	// 加载存档后校验休息状态（睡眠到6点、小鼾满1小时自动醒）
 	gameStore.autoEndRestIfNeeded()
 	window.addEventListener('beforeunload', handleBeforeUnload)
 })

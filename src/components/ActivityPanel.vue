@@ -540,15 +540,20 @@ const toggleLayoutMode = () => {
       <h4 class="available-activities-header">
         <span>可用活动</span>
         <el-button
-          v-if="gameStore.hasShelter"
           size="small"
-          :type="gameStore.resting ? 'warning' : 'success'"
+          :type="gameStore.resting ? 'warning' : (gameStore.canSleep ? 'primary' : 'success')"
           @click="gameStore.toggleRest()"
-          :disabled="!gameStore.resting && !gameStore.canRest"
-          :title="!gameStore.canRest ? '仅在20:00–次日7:00可休息' : (gameStore.resting ? '结束休息' : '开始休息（消耗降低、恢复加快，期间无法主动行动）')"
+          :title="gameStore.resting
+            ? (gameStore.restMode === 'sleep' ? '结束睡眠（6点自动醒）' : '结束小鼾（约1小时自动醒）')
+            : (gameStore.canSleep ? '开始睡眠：大幅恢复体力与健康，暂停食物和水消耗（6点自动醒，期间无法主动行动）' : (gameStore.hasShelter ? '白天打个小盹，约1小时自动醒，小幅恢复' : '露天小憩，约1小时自动醒，恢复更弱'))"
           style="margin-right:8px"
         >
-          {{ gameStore.resting ? '🛌 结束休息(7点自动结束)' : (gameStore.canRest ? '🛌 开始休息' : '🌙 休息(20点后)') }}
+          <template v-if="gameStore.resting">
+            {{ gameStore.restMode === 'sleep' ? '🛌 结束睡眠(6点醒)' : '😪 结束小鼾' }}
+          </template>
+          <template v-else>
+            {{ gameStore.canSleep ? '🛌 睡眠' : '😪 小鼾' }}
+          </template>
         </el-button>
         <el-button
           size="small"

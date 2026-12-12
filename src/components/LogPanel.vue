@@ -1,103 +1,111 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useGameStore } from '../stores/gameStore'
 
 const gameStore = useGameStore()
 
-// 全局信息条目：全部物资 + 角色状态（自动消耗/增加都会体现）
+// 只保留会自动变化的物资：食物 / 水 / 体力 / 健康
+// （其余物资均为采集、制作、探索等主动动作才变化，不在速率卡片显示）
 const items = [
   { key: 'food', name: '食物', icon: '🍖' },
   { key: 'water', name: '水', icon: '💧' },
-  { key: 'wood', name: '木材', icon: '🌲' },
-  { key: 'stone', name: '石头', icon: '🗿' },
-  { key: 'metal', name: '金属', icon: '⚙️' },
-  { key: 'herb', name: '草药', icon: '🌿' },
-  { key: 'rare_herb', name: '稀有草药', icon: '🌱' },
-  { key: 'medicine', name: '药品', icon: '💊' },
-  { key: 'tools', name: '工具', icon: '🔨' },
-  { key: 'parts', name: '零件', icon: '🛠️' },
-  { key: 'advanced_parts', name: '高级零件', icon: '🔧' },
-  { key: 'electronic_components', name: '电子元件', icon: '🔌' },
-  { key: 'fuel', name: '燃料', icon: '⛽' },
-  { key: 'crystal', name: '水晶', icon: '💎' },
-  { key: 'ancientRelic', name: '古代遗物', icon: '🏺' },
-  { key: 'techFragment', name: '科技碎片', icon: '💾' },
-  { key: 'health', name: '健康', icon: '❤️' },
   { key: 'energy', name: '体力', icon: '⚡' },
-  { key: 'exp', name: '经验', icon: '✨' },
+  { key: 'health', name: '健康', icon: '❤️' },
 ]
 
-const resKeys = [
-  'food', 'water', 'wood', 'stone', 'metal', 'herb', 'rare_herb', 'medicine',
-  'tools', 'parts', 'advanced_parts', 'electronic_components', 'fuel',
-  'crystal', 'ancientRelic', 'techFragment'
-]
+// 当前休息模式
+const restMode = computed(() => (gameStore.resting ? gameStore.restMode : 'none'))
+const isSleep = computed(() => restMode.value === 'sleep')
+const isNap = computed(() => restMode.value === 'nap')
+const factor = computed(() => gameStore.shelterRecoveryFactor || 1) // 庇护所等级系数 1/2/3/5/10
 
-// 采样对：保留最近两次采样，速率 = 两次差值 / 实际秒数
-// 进入日志页（组件挂载）采样一次，之后仅手动刷新时才再采样（不做持续采样）
-const samplesPair = ref([])
-const lastRefreshAt = ref('')
-const measuredSec = ref(0)
+// 季节系数（与 GameInterface 的 calculateSeasonBuildingMultiplier 一致）
+const seasonIdx = computed(() => {
+  const l = gameStore.season?.seasonLength || 10
+  return Math.floor(((gameStore.gameTime.day - 1) % (l * 4)) / l)
+})
+const seasonEnergy = computed(() => [1.1, 0.9, 1.0, 0.8][seasonIdx.value] ?? 1)
+const seasonProd = computed(() => [1.2, 1.3, 1.4, 0.7][seasonIdx.value] ?? 1)
 
-const takeSnapshot = () => {
-  const resources = {}
-  for (const k of resKeys) resources[k] = Number(gameStore.resources?.[k] || 0)
-  const snap = {
-    t: Date.now(),
-    resources,
-    health: Number(gameStore.player?.health || 0),
-    energy: Number(gameStore.player?.energy || 0),
-    exp: Number(gameStore.player?.exp || 0),
+// 天气对建筑产出的系数（与 GameInterface.getWeatherBuildingMultiplier 一致）
+const weatherBuilding = computed(() => {
+  const tbl = {
+    clear: { production: 1.2, waterCollection: 0.8 },
+    cloudy: { production: 1.0, waterCollection: 1.0 },
+    rainy: { production: 0.9, waterCollection: 1.5 },
+    foggy: { production: 0.8, waterCollection: 1.0 },
+    windy: { production: 0.9, waterCollection: 1.2 },
+    hot: { production: 0.8, waterCollection: 0.5 },
+    cold: { production: 0.7, waterCollection: 0.7 },
+    snow: { production: 0.6, waterCollection: 0.6 },
+    storm: { production: 0.5, waterCollection: 1.8 },
+    heavyRain: { production: 0.7, waterCollection: 2.0 },
   }
-  const pair = samplesPair.value
-  if (pair.length) {
-    const sec = (snap.t - pair[pair.length - 1].t) / 1000
-    if (sec > 0) measuredSec.value = sec
-  }
-  samplesPair.value = pair.length ? [pair[pair.length - 1], snap] : [snap]
-  const d = new Date(snap.t)
-  lastRefreshAt.value = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`
-}
-
-// 进入日志页采样一次；卸载时无需清理（无定时器）
-onMounted(() => { takeSnapshot() })
-
-// 手动刷新：再采样一次，基于两次之差更新速率
-const manualRefresh = () => { takeSnapshot() }
-
-// 每秒净变化速度（上次采样 → 本次采样）
-const diffRates = computed(() => {
-  const pair = samplesPair.value
-  if (!pair || pair.length < 2) return {}
-  const [a, b] = pair
-  const sec = (b.t - a.t) / 1000
-  if (sec <= 0) return {}
-  const result = {}
-  for (const k of resKeys) result[k] = (b.resources[k] - a.resources[k]) / sec
-  result.health = (b.health - a.health) / sec
-  result.energy = (b.energy - a.energy) / sec
-  result.exp = (b.exp - a.exp) / sec
-  return result
+  return tbl[gameStore.weather?.current] || { production: 1.0, waterCollection: 1.0 }
 })
 
-// 速率文本：自适应单位。每秒变化 >= 0.5 用 /s，否则用 /m（×60）
-// 整数省略小数，如 +5/s、-2/m；非整数保留 1 位
-const fmtNum = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
-const rateText = (key) => {
-  const vPerSec = diffRates.value[key]
-  if (vPerSec === undefined) return '—'
-  const absS = Math.abs(vPerSec)
-  if (absS < 0.008) return '0'
-  if (absS >= 0.5) {
-    const val = Math.abs(vPerSec) < 10 ? Math.round(vPerSec * 10) / 10 : Math.round(vPerSec)
-    return (vPerSec > 0 ? '+' : '') + fmtNum(val) + '/s'
+// 实时计算每小时净变化（与 GameInterface.hourlyUpdate 的结算公式一致）
+const hourlyRates = computed(() => {
+  const effects = gameStore.weather?.effects || {}
+  // 食物/水基础消耗（天气 + 技能）
+  let foodRate = 1 * (effects.foodConsumption ?? 1)
+  let waterRate = 1 * (effects.waterConsumption ?? 1)
+  const skF = gameStore.skillTreeEffects?.foodConsumption ?? 0
+  const skW = gameStore.skillTreeEffects?.waterConsumption ?? 0
+  if (skF < 0) foodRate *= (1 + skF)
+  if (skW < 0) waterRate *= (1 + skW)
+  // 睡眠暂停食物水消耗；小鼾小幅减少
+  if (isSleep.value) {
+    foodRate = 0
+    waterRate = 0
+  } else if (isNap.value) {
+    foodRate *= 0.85
+    waterRate *= 0.85
   }
-  const perMin = Math.round(vPerSec * 60 * 10) / 10
-  return (perMin > 0 ? '+' : '') + fmtNum(perMin) + '/m'
+  const foodUse = isSleep.value ? 0 : Math.max(1, Math.ceil(foodRate))
+  const waterUse = isSleep.value ? 0 : Math.max(1, Math.ceil(waterRate))
+  // 建筑每小时产出
+  let foodGain = 0
+  let waterGain = 0
+  for (const b of gameStore.buildings || []) {
+    if (!b.effects) continue
+    if (b.effects.foodPerDay) foodGain += Math.ceil(b.effects.foodPerDay * seasonProd.value * weatherBuilding.value.production)
+    if (b.effects.waterPerDay) waterGain += Math.ceil(b.effects.waterPerDay * weatherBuilding.value.waterCollection)
+  }
+  // 体力：睡眠 6×系数 / 小鼾 2×系数 / 普通按时段自然恢复
+  let energy = 0
+  if (isSleep.value) energy = 6 * factor.value
+  else if (isNap.value) energy = 2 * factor.value
+  else energy = (gameStore.player?.maxEnergy || 100) * (gameStore.gameTime.hour >= 22 || gameStore.gameTime.hour <= 6 ? 0.05 : 0.01)
+  if ((isSleep.value || isNap.value) && ['hot', 'cold'].includes(gameStore.weather?.current)) energy *= 0.8
+  // 体力已满则不再增长
+  energy = Math.min(energy, Math.max(0, (gameStore.player?.maxEnergy || 100) - (gameStore.player?.energy || 0)))
+  // 健康：睡眠 +1×系数 + 技能恢复；缺食水则扣减（睡眠时暂停扣减）
+  let health = 0
+  if (isSleep.value) health += 1 * factor.value
+  if ((gameStore.skillTreeEffects?.healthRecovery ?? 0) > 0) {
+    health += Math.floor((gameStore.player?.maxHealth || 100) * 0.01 * gameStore.skillTreeEffects.healthRecovery)
+  }
+  if (!isSleep.value && (gameStore.resources?.food == 0 || gameStore.resources?.water == 0)) {
+    health -= (gameStore.player?.maxHealth || 100) * (['hot', 'cold', 'storm'].includes(gameStore.weather?.current) ? 0.08 : 0.05)
+  }
+  health = Math.min(health, Math.max(0, (gameStore.player?.maxHealth || 100) - (gameStore.player?.health || 0)))
+  return {
+    food: foodGain - foodUse,
+    water: waterGain - waterUse,
+    energy: Math.round(energy),
+    health: Math.round(health),
+  }
+})
+
+// 速率文本：统一每小时，整数，带正负号
+const rateText = (key) => {
+  const v = Math.round(hourlyRates.value[key] ?? 0)
+  return (v > 0 ? '+' : '') + v + '/h'
 }
 const rateClass = (key) => {
-  const v = diffRates.value[key]
-  if (v === undefined || Math.abs(v) < 0.008) return 'flat'
+  const v = hourlyRates.value[key] ?? 0
+  if (Math.abs(v) < 0.5) return 'flat'
   return v > 0 ? 'up' : 'down'
 }
 
@@ -106,14 +114,11 @@ const logs = computed(() => gameStore.eventLog || [])
 
 <template>
   <div class="log-panel">
-    <!-- 速率卡片：物资名称后跟随速度（/s 或 /m 自适应），切到日志页采样一次 + 手动刷新 -->
+    <!-- 速率卡片：仅自动变化物资，按小时显示，随当前状态实时变化 -->
     <div class="rate-card">
       <div class="rate-head">
         <span>📊 物资变化速率</span>
-        <span class="rate-actions">
-          <span class="rate-hint">{{ lastRefreshAt ? '采样于 ' + lastRefreshAt + ' · 间隔 ' + measuredSec.toFixed(1) + 's' : '进入日志页时采样' }}</span>
-          <button class="refresh-btn" @click="manualRefresh" title="重新采样">🔄 刷新</button>
-        </span>
+        <span class="rate-hint">每小时 · 实时</span>
       </div>
       <div class="rate-grid">
         <div class="rate-item" v-for="it in items" :key="it.key">
@@ -145,7 +150,7 @@ const logs = computed(() => gameStore.eventLog || [])
   padding: 10px;
 }
 
-/* 速率卡片 */
+/* 速率卡片（尺寸与内部布局保持现网原样） */
 .rate-card {
   background: var(--el-bg-color-overlay);
   border-radius: 10px;
@@ -161,18 +166,11 @@ const logs = computed(() => gameStore.eventLog || [])
   color: var(--el-text-color-primary);
   margin-bottom: 8px;
 }
-.rate-actions { display: inline-flex; align-items: center; gap: 8px; }
 .rate-hint {
   font-size: 10px;
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }
-.refresh-btn {
-  font-size: 10px; line-height: 1; padding: 3px 7px; border-radius: 6px;
-  border: 1px solid var(--el-border-color); background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary); cursor: pointer;
-}
-.refresh-btn:hover { background: var(--el-fill-color); }
 .rate-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

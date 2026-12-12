@@ -216,8 +216,12 @@ export const useGameStore = defineStore('game', {
     },
     // 游戏状态
     gameState: 'playing', // playing, paused, gameover
-    // 是否在休息（庇护所内）：降低消耗、加快恢复
+    // 是否在休息中（小鼾或睡眠），休息期间禁止主动行动
     resting: false,
+    // 休息类型：'nap' 小鼾（白天/露天均可，约1小时）| 'sleep' 睡眠（夜间+庇护所）
+    restMode: 'none',
+    // 小鼾结束的绝对游戏分钟（day*1440 + hour*60 + minute），到点自动醒
+    napEndAt: 0,
     // 当前选中的手动档位（1-5），仅本地记忆，不写入存档内容
     currentSlot: readStoredSlot(),
     // 服务端存档服务是否可用（不可用时降级为 localStorage）
@@ -253,33 +257,84 @@ export const useGameStore = defineStore('game', {
     playerActionSpeed: (state) => (state.gameTime.modifierOpen ? 1 : (state.gameTime.activitySpeed > 0 ? state.gameTime.activitySpeed : 1)),
     // 是否拥有庇护所（任意等级，含后续同名升级）
     hasShelter: (state) => state.buildings.some((b) => b.id === 'shelter' && (b.level || 1) >= 1),
-    // 是否允许开始休息：20:00 至次日 7:00（含 20 点、不含 7 点）
-    canRest: (state) => state.gameTime.hour >= 20 || state.gameTime.hour < 7,
+    // 庇护所当前等级（无则 0）
+    shelterLevel: (state) => {
+      const b = state.buildings.find((x) => x.id === 'shelter' && (x.level || 1) >= 1)
+      return b ? (b.level || 1) : 0
+    },
+    // 庇护所恢复系数：取建筑 energyRecovery（1/2/3/5/10），无庇护所则按 1 级保底
+    shelterRecoveryFactor: (state) => {
+      const b = state.buildings.find((x) => x.id === 'shelter' && (x.level || 1) >= 1)
+      if (!b) return 1
+      const er = b.effects?.energyRecovery
+      return typeof er === 'number' && er > 0 ? er : (b.level || 1)
+    },
+    // 夜晚时段：20:00 至次日 6:00（含 20 点、不含 6 点）
+    isNight: (state) => state.gameTime.hour >= 20 || state.gameTime.hour < 6,
+    // 是否可"睡眠"：夜间 + 有庇护所（白天不显示睡眠按钮）
+    canSleep(state) {
+      return this.hasShelter && this.isNight
+    },
+    // 是否可"小鼾"：随时可打盹（白天、夜间、有无庇护所都可以，露天小憩恢复更弱）
+    canNap: () => true,
+    // 兼容旧逻辑：是否允许开始任一休息（小鼾恒可，保留该 getter 供外部判断）
+    canRest: () => true,
     // 是否可执行主动动作（休息中或暂停/结束时禁止）
     canAct: (state) => state.gameState === 'playing' && !state.resting,
   },
   actions: {
-    // 切换休息状态（前置：拥有庇护所；且仅在 20:00–次日7:00 可开始）
-    toggleRest() {
-      if (!this.hasShelter) {
-        this.addToEventLog('需要先建造庇护所才能休息')
-        return false
+    // 当前绝对游戏分钟（用于小鼾计时）
+    gameMinuteNow() {
+      return this.gameTime.day * 1440 + this.gameTime.hour * 60 + this.gameTime.minute
+    },
+    // 开始休息：mode = 'sleep'（夜间+庇护所，睡眠）| 'nap'（小鼾，随时可）
+    startRest(mode) {
+      if (this.resting) return false
+      if (mode === 'sleep' && !this.canSleep) {
+        // 夜间无庇护所 或 白天：降级为小鼾
+        mode = 'nap'
       }
-      // 结束休息随时允许；开始休息必须在夜间时段
-      if (!this.resting && !this.canRest) {
-        this.addToEventLog('只能在晚上20点到次日7点之间休息')
-        return false
+      this.resting = true
+      this.restMode = mode
+      if (mode === 'nap') {
+        // 小鼾：游戏时间 60 分钟后自动醒
+        this.napEndAt = this.gameMinuteNow() + 60
+        const where = this.hasShelter ? '在庇护所里' : '就地'
+        this.addToEventLog(`你${where}打了个盹，约1小时后醒来（小鼾：小幅恢复）`)
+      } else {
+        this.napEndAt = 0
+        this.addToEventLog('夜深了，你在庇护所中睡下（睡眠：大幅恢复体力与健康，暂停食物和水消耗）')
       }
-      this.resting = !this.resting
-      this.addToEventLog(this.resting ? '你在庇护所中休息下来，消耗降低、恢复加快' : '你结束了休息，继续活动')
       this.saveGame()
       return true
     },
-    // 到点自动结束休息（7:00 起床）
+    // 结束休息
+    endRest(reason) {
+      if (!this.resting) return false
+      const wasSleep = this.restMode === 'sleep'
+      this.resting = false
+      this.restMode = 'none'
+      this.napEndAt = 0
+      this.addToEventLog(reason || (wasSleep ? '睡了一觉，体力充沛，开始新的一天' : '小鼾醒来，精神略有恢复'))
+      this.saveGame()
+      return true
+    },
+    // 切换休息：点一次开始（自动按当前时段选睡眠/小鼾），再点结束
+    toggleRest() {
+      if (this.resting) return this.endRest()
+      return this.startRest(this.canSleep ? 'sleep' : 'nap')
+    },
+    // 到点自动结束休息：睡眠到 6 点起床；小鼾满 60 游戏分钟醒
     autoEndRestIfNeeded() {
-      if (this.resting && this.gameTime.hour >= 7 && this.gameTime.hour < 20) {
-        this.resting = false
-        this.addToEventLog('天亮了，你结束了休息，开始新的一天')
+      if (!this.resting) return
+      if (this.restMode === 'sleep') {
+        if (this.gameTime.hour >= 6 && this.gameTime.hour < 20) {
+          this.endRest('天亮了（6点），你结束了睡眠，开始新的一天')
+        }
+      } else if (this.restMode === 'nap') {
+        if (this.napEndAt && this.gameMinuteNow() >= this.napEndAt) {
+          this.endRest('小鼾结束，你睁开了眼')
+        }
       }
     },
     // 按当前主动操作倍速把「秒」换算成实际需要的毫秒（倍速越高，实际耗时越短）
@@ -435,6 +490,9 @@ export const useGameStore = defineStore('game', {
       if (this.gameTime.activitySpeed === undefined) this.gameTime.activitySpeed = this.gameTime.timeScale || 1
       if (this.gameTime.timeScaleGlobal === undefined) this.gameTime.timeScaleGlobal = false
       if (this.gameTime.activitySpeedGlobal === undefined) this.gameTime.activitySpeedGlobal = false
+      // 兼容旧存档：补齐休息模式字段（旧的 resting=true 一律按睡眠处理，读档后会按时段校验）
+      if (this.restMode === undefined || this.restMode === null) this.restMode = this.resting ? 'sleep' : 'none'
+      if (this.napEndAt === undefined || this.napEndAt === null) this.napEndAt = 0
       // 浮窗开关属于临时状态，读档时一律复位，避免存档里残留导致卡在 1 倍速
       this.gameTime.modifierOpen = false
       this.resetSkillEffects()

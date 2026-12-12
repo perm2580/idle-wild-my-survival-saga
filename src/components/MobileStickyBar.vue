@@ -68,49 +68,31 @@ const epPct = computed(() => Math.max(0, Math.min(100, (ep.value / epMax.value) 
 const expPct = computed(() => Math.max(0, Math.min(100, (exp.value / expNext.value) * 100)))
 
 // ====== Card 4: 资源卡（完整物资信息，与 PC 端 ResourcePanel 对齐：基础/高级/特殊 共16种） ======
-// 分组顺序与图标、名称均对齐 ResourcePanel.vue，确保手机端也能看到全部物资
-const resGroups = computed(() => {
-  const groups = [
-    {
-      label: '基础资源',
-      items: [
-        { key: 'food', emoji: '🍖', name: '食物' },
-        { key: 'water', emoji: '💧', name: '水' },
-        { key: 'wood', emoji: '🌲', name: '木材' },
-        { key: 'stone', emoji: '🗿', name: '石头' },
-        { key: 'metal', emoji: '⚙️', name: '金属' },
-        { key: 'herb', emoji: '🌿', name: '草药' },
-        { key: 'rare_herb', emoji: '🌱', name: '稀有草药' },
-      ],
-    },
-    {
-      label: '高级资源',
-      items: [
-        { key: 'medicine', emoji: '💊', name: '药品' },
-        { key: 'tools', emoji: '🔨', name: '工具' },
-        { key: 'parts', emoji: '🛠️', name: '零件' },
-        { key: 'advanced_parts', emoji: '🔧', name: '高级零件' },
-        { key: 'electronic_components', emoji: '🔌', name: '电子元件' },
-        { key: 'fuel', emoji: '⛽', name: '燃料' },
-      ],
-    },
-    {
-      label: '特殊资源',
-      items: [
-        { key: 'crystal', emoji: '💎', name: '水晶' },
-        { key: 'ancientRelic', emoji: '🏺', name: '古代遗物' },
-        { key: 'techFragment', emoji: '💾', name: '科技碎片' },
-      ],
-    },
+// 全部平铺、不再分组显示标题；按等级用 tier 标记底色：base 普通 / adv 高级(浅绿) / spc 特殊(橙)
+// 顺序与图标、名称均对齐 ResourcePanel.vue，确保手机端也能看到全部物资
+const resItems = computed(() => {
+  const defs = [
+    { key: 'food', emoji: '🍖', name: '食物', tier: 'base' },
+    { key: 'water', emoji: '💧', name: '水', tier: 'base' },
+    { key: 'wood', emoji: '🌲', name: '木材', tier: 'base' },
+    { key: 'stone', emoji: '🗿', name: '石头', tier: 'base' },
+    { key: 'metal', emoji: '⚙️', name: '金属', tier: 'base' },
+    { key: 'herb', emoji: '🌿', name: '草药', tier: 'base' },
+    { key: 'rare_herb', emoji: '🌱', name: '稀有草药', tier: 'base' },
+    { key: 'medicine', emoji: '💊', name: '药品', tier: 'adv' },
+    { key: 'tools', emoji: '🔨', name: '工具', tier: 'adv' },
+    { key: 'parts', emoji: '🛠️', name: '零件', tier: 'adv' },
+    { key: 'advanced_parts', emoji: '🔧', name: '高级零件', tier: 'adv' },
+    { key: 'electronic_components', emoji: '🔌', name: '电子元件', tier: 'adv' },
+    { key: 'fuel', emoji: '⛽', name: '燃料', tier: 'adv' },
+    { key: 'crystal', emoji: '💎', name: '水晶', tier: 'spc' },
+    { key: 'ancientRelic', emoji: '🏺', name: '古代遗物', tier: 'spc' },
+    { key: 'techFragment', emoji: '💾', name: '科技碎片', tier: 'spc' },
   ]
-  // 补齐每张卡的当前值与上限
-  return groups.map(group => ({
-    ...group,
-    items: group.items.map(item => ({
-      ...item,
-      val: num(gameStore.resources?.[item.key] ?? 0),
-      max: Math.max(1, num(gameStore.resourceLimits?.[item.key] ?? 20)),
-    })),
+  return defs.map(item => ({
+    ...item,
+    val: num(gameStore.resources?.[item.key] ?? 0),
+    max: Math.max(1, num(gameStore.resourceLimits?.[item.key] ?? 20)),
   }))
 })
 
@@ -165,6 +147,12 @@ const eventTriggered = computed(() => gameStore.eventTriggered)
 // 休息状态（开关按钮在活动页，此处只展示状态）
 const hasShelter = computed(() => gameStore.hasShelter)
 const isResting = computed(() => !!gameStore.resting)
+const restMode = computed(() => gameStore.restMode || 'none')
+// 折叠区休息描述：区分睡眠（6点醒）与小鼾（约1小时）
+const restStatusText = computed(() => {
+  if (!isResting.value) return hasShelter.value ? (gameStore.isNight ? '夜间可睡眠' : '白天可小鼾') : '露天可小鼾'
+  return restMode.value === 'sleep' ? '睡眠中·6点醒' : '小鼾中·约1小时'
+})
 </script>
 
 <template>
@@ -208,17 +196,35 @@ const isResting = computed(() => !!gameStore.resting)
       </div>
     </div>
 
-    <!-- 折叠按钮：展开/收起更多信息（休息、季节进度、天气倍率、状态、随机事件等） -->
-    <button class="more-toggle" @click="toggleMore" :aria-expanded="showMore">
-      <span>{{ showMore ? '▲ 收起更多信息' : '▼ 展开更多信息（休息 / 状态 / 天气详情）' }}</span>
-      <span v-if="isResting" class="resting-badge">🛌 休息中</span>
-    </button>
+    <!-- Card 4: 资源卡（16 种物资平铺，按等级加底色：普通原色/高级浅绿/特殊橙） -->
+    <div class="msb-card c-res">
+      <div class="res-grid">
+        <div class="sres" :class="'tier-' + r.tier" v-for="r in resItems" :key="r.key">
+          <div class="sres-row">
+            <span class="si">{{ r.emoji }}</span>
+            <span class="st">
+              <span class="sn">{{ r.name }}</span>
+              <span class="sv">{{ r.val }}/{{ r.max }}</span>
+            </span>
+          </div>
+          <div class="bar"><div class="fill" :style="{width: resPct(r).toFixed(0)+'%'}"></div></div>
+        </div>
+      </div>
+    </div>
 
-    <!-- 展开区：PC 端有、手机常驻区未展示的数据 -->
+    <!-- 折叠把手：位于固定区最底部，上半直角下半圆角的小把手，纯上下箭头符号 -->
+    <div class="more-handle-wrap" :class="{ open: showMore }">
+      <button class="more-handle" @click="toggleMore" :aria-expanded="showMore"
+        :title="showMore ? '收起更多信息' : '展开更多信息'">
+        <span class="handle-chev"></span>
+      </button>
+    </div>
+
+    <!-- 展开区：PC 端有、手机常驻区未展示的数据（从底部展开） -->
     <div class="msb-card c-more" v-if="showMore">
       <div class="more-grid">
         <div class="more-item"><span class="mi">🛌</span><span class="ml">休息</span>
-          <span class="mv">{{ isResting ? '休息中·7点结束' : (hasShelter ? '活动页开启' : '需庇护所') }}</span>
+          <span class="mv">{{ restStatusText }}</span>
         </div>
         <div class="more-item"><span class="mi">📅</span><span class="ml">生存</span><span class="mv">{{ survivalDays }}天 · {{ seasonCycles }}轮</span></div>
         <div class="more-item"><span class="mi">🌗</span><span class="ml">时段</span><span class="mv">{{ dayPeriod.icon }} {{ dayPeriod.text }}</span></div>
@@ -237,25 +243,6 @@ const isResting = computed(() => !!gameStore.resting)
           <span>体力消耗 ×{{ weatherEff.energy }}</span>
           <span>水消耗 ×{{ weatherEff.water }}</span>
           <span>食物消耗 ×{{ weatherEff.food }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Card 4: 资源卡（完整物资信息：基础/高级/特殊 三组，图标左对齐 + 右侧小字：名称在上、数值在下） -->
-    <div class="msb-card c-res">
-      <div class="res-section" v-for="group in resGroups" :key="group.label">
-        <div class="res-section-title">{{ group.label }}</div>
-        <div class="res-grid">
-          <div class="sres" v-for="r in group.items" :key="r.key">
-            <div class="sres-row">
-              <span class="si">{{ r.emoji }}</span>
-              <span class="st">
-                <span class="sn">{{ r.name }}</span>
-                <span class="sv">{{ r.val }}/{{ r.max }}</span>
-              </span>
-            </div>
-            <div class="bar"><div class="fill" :style="{width: resPct(r).toFixed(0)+'%'}"></div></div>
-          </div>
         </div>
       </div>
     </div>
@@ -306,15 +293,12 @@ const isResting = computed(() => !!gameStore.resting)
 .bar-fill.ep { background: linear-gradient(90deg, #ffa502, #ff7f00); }
 .bar-fill.xp { background: linear-gradient(90deg, #ffd54f, #ff8f00); }
 
-/* 资源卡：完整物资信息，按基础/高级/特殊分组，每组 4 列紧凑网格 */
+/* 资源卡：16 种物资平铺 4 列，按等级加底色（尺寸与内部布局保持原样） */
 .c-res { display: flex; flex-direction: column; gap: 5px; }
-.res-section { display: flex; flex-direction: column; gap: 3px; }
-.res-section-title {
-  font-size: 9px; line-height: 1; opacity: 0.75; font-weight: 600;
-  padding-left: 2px; border-left: 2px solid rgba(255,255,255,0.6);
-}
 .res-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .sres { background: rgba(255,255,255,0.12); border-radius: 5px; padding: 3px 4px 2px; min-width: 0; }
+.sres.tier-adv { background: rgba(81, 201, 145, 0.26); }   /* 高级：浅绿 */
+.sres.tier-spc { background: rgba(240, 150, 54, 0.32); }   /* 特殊：橙 */
 .sres-row { display: flex; align-items: center; gap: 3px; min-width: 0; }
 .sres .si { font-size: 15px; line-height: 1; flex: none; }
 .sres .st { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; min-width: 0; }
@@ -323,15 +307,22 @@ const isResting = computed(() => !!gameStore.resting)
 .sres .bar { height: 3px; background: rgba(255,255,255,0.25); border-radius: 2px; margin-top: 2px; overflow: hidden; }
 .sres .fill { height: 100%; border-radius: 2px; background: #fff; }
 
-/* 折叠按钮：位于固定区中间 */
-.more-toggle {
-  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
-  background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
-  color: #fff; font-size: 10px; padding: 3px 6px; border-radius: 6px; cursor: pointer;
-  line-height: 1.2;
+/* 折叠把手：固定区最底部的小把手，上半直角下半圆角，纯箭头符号 */
+.more-handle-wrap { display: flex; justify-content: center; height: 0; position: relative; z-index: 2; }
+.more-handle {
+  width: 56px; height: 15px; padding: 0; border: none; cursor: pointer;
+  background: rgba(255,255,255,0.9); color: #337ecc;
+  border-radius: 0 0 10px 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.16);
+  display: flex; align-items: center; justify-content: center;
+  transition: height 0.15s ease;
 }
-.more-toggle:active { background: rgba(255,255,255,0.28); }
-.resting-badge { background: #ffa502; color: #fff; border-radius: 8px; padding: 0 6px; font-size: 9px; }
+.more-handle-wrap.open .more-handle { border-radius: 10px 10px 0 0; box-shadow: 0 -2px 5px rgba(0,0,0,0.16); }
+.handle-chev {
+  display: block; width: 7px; height: 7px;
+  border-right: 2px solid #337ecc; border-bottom: 2px solid #337ecc;
+  transform: rotate(45deg) translate(-1px, -1px); transition: transform 0.2s ease;
+}
+.more-handle-wrap.open .handle-chev { transform: rotate(225deg) translate(-1px, -1px); }
 
 /* 折叠展开区 */
 .c-more { display: flex; flex-direction: column; gap: 5px; }
