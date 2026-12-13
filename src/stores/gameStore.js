@@ -222,6 +222,9 @@ export const useGameStore = defineStore('game', {
     restMode: 'none',
     // 小鼾结束的绝对游戏分钟（day*1440 + hour*60 + minute），到点自动醒
     napEndAt: 0,
+    // 本次休息累计恢复量（用于结束日志显示具体变化），开始休息时清零
+    restEnergyGained: 0,
+    restHealthGained: 0,
     // 当前选中的手动档位（1-5），仅本地记忆，不写入存档内容
     currentSlot: readStoredSlot(),
     // 服务端存档服务是否可用（不可用时降级为 localStorage）
@@ -296,6 +299,9 @@ export const useGameStore = defineStore('game', {
       }
       this.resting = true
       this.restMode = mode
+      // 清零本次休息的累计恢复量
+      this.restEnergyGained = 0
+      this.restHealthGained = 0
       if (mode === 'nap') {
         // 小鼾：游戏时间 60 分钟后自动醒
         this.napEndAt = this.gameMinuteNow() + 60
@@ -308,14 +314,22 @@ export const useGameStore = defineStore('game', {
       this.saveGame()
       return true
     },
-    // 结束休息
+    // 结束休息（日志追加本次休息累计恢复的体力/健康数值）
     endRest(reason) {
       if (!this.resting) return false
       const wasSleep = this.restMode === 'sleep'
+      const baseText = reason || (wasSleep ? '睡了一觉，体力充沛，开始新的一天' : '小鼾醒来，精神略有恢复')
+      // 统计本次实际恢复量（四舍五入，仅显示 >0 的部分）
+      const eg = Math.round(this.restEnergyGained || 0)
+      const hg = Math.round(this.restHealthGained || 0)
+      const deltas = []
+      if (eg > 0) deltas.push(`体力+${eg}`)
+      if (hg > 0) deltas.push(`健康+${hg}`)
+      const detail = deltas.length ? `（${deltas.join('，')}）` : ''
       this.resting = false
       this.restMode = 'none'
       this.napEndAt = 0
-      this.addToEventLog(reason || (wasSleep ? '睡了一觉，体力充沛，开始新的一天' : '小鼾醒来，精神略有恢复'))
+      this.addToEventLog(baseText + detail)
       this.saveGame()
       return true
     },
@@ -493,6 +507,8 @@ export const useGameStore = defineStore('game', {
       // 兼容旧存档：补齐休息模式字段（旧的 resting=true 一律按睡眠处理，读档后会按时段校验）
       if (this.restMode === undefined || this.restMode === null) this.restMode = this.resting ? 'sleep' : 'none'
       if (this.napEndAt === undefined || this.napEndAt === null) this.napEndAt = 0
+      if (this.restEnergyGained === undefined || this.restEnergyGained === null) this.restEnergyGained = 0
+      if (this.restHealthGained === undefined || this.restHealthGained === null) this.restHealthGained = 0
       // 浮窗开关属于临时状态，读档时一律复位，避免存档里残留导致卡在 1 倍速
       this.gameTime.modifierOpen = false
       this.resetSkillEffects()

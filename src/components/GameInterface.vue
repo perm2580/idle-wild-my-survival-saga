@@ -410,8 +410,10 @@ const hourlyUpdate = () => {
 	}
 	// 极端天气降低休息恢复效率
 	if ((isSleep || isNap) && (gameStore.weather.current === 'hot' || gameStore.weather.current === 'cold')) energyGain *= 0.8
+	const energyBefore = gameStore.player.energy
 	gameStore.player.energy = Math.min(gameStore.player.energy + energyGain, gameStore.player.maxEnergy)
 	// 技能健康恢复
+	const healthBefore = gameStore.player.health
 	if (gameStore.skillTreeEffects.healthRecovery > 0) {
 		const healthRecovery = Math.floor(gameStore.player.maxHealth * 0.01 * gameStore.skillTreeEffects.healthRecovery)
 		gameStore.player.health = Math.min(gameStore.player.health + healthRecovery, gameStore.player.maxHealth)
@@ -419,6 +421,11 @@ const hourlyUpdate = () => {
 	// 睡眠：额外恢复健康 +1/h × 庇护所系数
 	if (isSleep) {
 		gameStore.player.health = Math.min(gameStore.player.health + 1 * factor, gameStore.player.maxHealth)
+	}
+	// 休息期间累计实际恢复量（含封顶后的真实增量），供结束日志显示
+	if (isSleep || isNap) {
+		gameStore.restEnergyGained = (gameStore.restEnergyGained || 0) + Math.max(0, gameStore.player.energy - energyBefore)
+		gameStore.restHealthGained = (gameStore.restHealthGained || 0) + Math.max(0, gameStore.player.health - healthBefore)
 	}
 	// 缺食缺水的健康惩罚：睡眠时暂停（睡觉不代表饥饿/口渴恶化）
 	if (!isSleep && (gameStore.resources.food == 0 || gameStore.resources.water == 0)) {
