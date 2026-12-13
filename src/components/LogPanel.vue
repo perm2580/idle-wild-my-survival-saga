@@ -226,7 +226,7 @@ const logs = computed(() => gameStore.eventLog || [])
 }
 .log-item {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 6px;
   padding: 6px 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
@@ -235,7 +235,8 @@ const logs = computed(() => gameStore.eventLog || [])
 }
 .log-item:last-child { border-bottom: none; }
 .log-time {
-  flex: none;
+  flex: 0 0 auto;
+  white-space: nowrap;
   color: var(--el-text-color-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -244,6 +245,8 @@ const logs = computed(() => gameStore.eventLog || [])
   flex: 1;
   min-width: 0;
   color: var(--el-text-color-primary);
+  white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 </style>
