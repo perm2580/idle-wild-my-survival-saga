@@ -5,23 +5,16 @@ import { ElMessage } from 'element-plus'
 
 const gameStore = useGameStore()
 
-// 是否处于竖屏布局（需要把浮窗按钮抬到 Tab 栏上方）
-defineProps({ mobile: { type: Boolean, default: false } })
+// 是否处于竖屏布局（由父组件按载入时 UA 判定 / 手动切换传入，不随窗口尺寸变化）
+const props = defineProps({ mobile: { type: Boolean, default: false } })
 
 // 修改器是否打开
 const visible = ref(false)
 // 当前标签页
 const activeTab = ref('player')
 
-// 视口宽度，用于浮窗自适应
-const viewportWidth = ref(window.innerWidth)
-const onViewportResize = () => {
-	viewportWidth.value = window.innerWidth
-}
-window.addEventListener('resize', onViewportResize)
-
-// 手机端浮窗占满可用宽度，桌面端固定 640px
-const dialogWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '640px'))
+// 浮窗宽度跟随当前布局模式（竖屏占满、桌面固定），窗口缩放不改变
+const dialogWidth = computed(() => (props.mobile ? '94%' : '640px'))
 
 // 编辑草稿：打开浮窗时从当前存档快照，改动只落在草稿上，点「应用修改」才写回游戏
 const createDraft = () => ({
@@ -57,7 +50,6 @@ watch(visible, (open) => {
 })
 
 onUnmounted(() => {
-	window.removeEventListener('resize', onViewportResize)
 	// 组件卸载时解除 1 倍速强制
 	gameStore.gameTime.modifierOpen = false
 })

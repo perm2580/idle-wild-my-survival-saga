@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { ref } from 'vue'
 import GameInterface from './components/GameInterface.vue'
 
 const gameName = __APP_TITLE__
@@ -20,16 +20,10 @@ const repoUrl = 'https://github.com/perm2580/idle-wild-my-survival-saga'
 const aiAssistant = 'TRAE'
 const aiModel = 'DeepSeek-V4.1-Flash'
 
-// 视口宽度，用于浮窗自适应
-const viewportWidth = ref(window.innerWidth)
-const onViewportResize = () => {
-  viewportWidth.value = window.innerWidth
-}
-window.addEventListener('resize', onViewportResize)
-onUnmounted(() => window.removeEventListener('resize', onViewportResize))
-
-// 手机端占满可用宽度，桌面端固定 520px
-const aboutWidth = computed(() => (viewportWidth.value < 768 ? '94%' : '520px'))
+// 弹窗宽度：载入时按浏览器 UA 判定一次，不随窗口尺寸变化
+const isMobileUA = () => /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(navigator.userAgent)
+// 移动 UA 占满可用宽度，桌面 UA 固定 520px
+const aboutWidth = isMobileUA() ? '94%' : '520px'
 </script>
 
 <template>

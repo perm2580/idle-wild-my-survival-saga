@@ -31,23 +31,15 @@ const gameState = computed(() => gameStore.gameState)
 // 中央面板标签页（PC 与移动端 TabBar 共用）
 const centerPanelTab = ref('activity')
 
-// 布局识别：跟随浏览器 UA —— 桌面 UA 显示 PC 三栏，移动 UA 显示竖屏。
-// 手动切换优先级更高，仅本次会话生效；无手动时始终跟随浏览器 UA（含手机浏览器切「桌面站点」）。
+// 布局识别：仅在页面载入时按浏览器 UA 判定一次（桌面 UA → PC 三栏，移动 UA → 竖屏）。
+// 载入完成后不再随窗口尺寸/横竖屏变化而切换（切 UA 会触发页面刷新，届时重新识别）。
+// 手动切换按钮可临时改变本次会话的布局；下次刷新仍以 UA 为准。
 const isMobileUA = () => /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(navigator.userAgent)
-const layoutOverride = ref(null)
-const isMobile = computed(() => {
-  if (layoutOverride.value !== null) return layoutOverride.value
-  return isMobileUA()
-})
+const isMobile = ref(isMobileUA())
 
 // 切换竖屏/PC 布局（true = 竖屏，false = PC 三栏），仅本次会话生效
 const setLayoutMode = (mobile) => {
-  layoutOverride.value = mobile
-}
-
-// 设备横竖屏变化或窗口缩放时，清除手动覆盖，重新跟随浏览器 UA
-const onViewportResize = () => {
-  layoutOverride.value = null
+  isMobile.value = mobile
 }
 
 // 打开存档抽屉（竖屏顶栏、横屏控制栏共用）
@@ -651,8 +643,6 @@ const handleBeforeUnload = () => {
 onMounted(() => {
 	applyColorScheme(colorScheme.matches)
 	colorScheme.addEventListener('change', onColorSchemeChange)
-	window.addEventListener('resize', onViewportResize)
-	window.addEventListener('orientationchange', onViewportResize)
 	initGame()
 	// 加载存档后校验休息状态（睡眠到6点、小鼾满1小时自动醒）
 	gameStore.autoEndRestIfNeeded()
@@ -663,8 +653,6 @@ onMounted(() => {
 onUnmounted(() => {
 	if (gameTimerId.value) clearInterval(gameTimerId.value)
 	colorScheme.removeEventListener('change', onColorSchemeChange)
-	window.removeEventListener('resize', onViewportResize)
-	window.removeEventListener('orientationchange', onViewportResize)
 	window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 </script>
@@ -764,6 +752,21 @@ onUnmounted(() => {
 						<el-tab-pane label="任务" name="quests"><QuestSystem /></el-tab-pane>
 						<el-tab-pane label="技能" name="skilltree"><SkillTreeSystem /></el-tab-pane>
 						<el-tab-pane label="成就" name="achievements"><AchievementSystem /></el-tab-pane>
+						<el-tab-pane label="日志" name="log"><LogPanel /></el-tab-pane>
+						<el-tab-pane label="设置" name="settings">
+							<div style="padding:12px;font-size:13px;color:var(--el-text-color-regular);line-height:1.8">
+								<div>💾 当前档位：{{ gameStore.currentSlot }} （点击顶部「存档」按钮管理）</div>
+								<div style="margin-top:4px;display:flex;align-items:center;gap:6px">
+									<span>🎮 时间流速：</span>
+									<el-select :model-value="gameStore.gameTime.timeScale" size="small" style="width:120px" @change="setTimeScale">
+										<el-option v-for="n in mobileSpeedOptions" :key="n" :label="`×${n} 倍速`" :value="n" />
+									</el-select>
+								</div>
+								<div style="margin-top:10px">
+									<el-button size="small" @click="restartGame" type="warning">🗑️ 重开当前对局</el-button>
+								</div>
+							</div>
+						</el-tab-pane>
 					</el-tabs>
 				</div>
 				<div class="game-panel right-panel">

@@ -17,8 +17,9 @@ const legacySlot = ref('1')
 const currentSlot = computed(() => gameStore.currentSlot)
 const serverOnline = computed(() => gameStore.serverOnline)
 
-// 抽屉宽度：移动端占八成，桌面固定 360px
-const drawerSize = computed(() => (window.innerWidth < 768 ? '82%' : '360px'))
+// 抽屉宽度：载入时按浏览器 UA 判定一次，不随窗口尺寸变化（移动端占八成，桌面固定 360px）
+const isMobileUA = () => /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(navigator.userAgent)
+const drawerSize = isMobileUA() ? '82%' : '360px'
 
 const refresh = async () => {
   loading.value = true
