@@ -1,2 +1,0 @@
-This is a temporary connectivity test file created by WorkBuddy GitHub connector.
-It can be safely deleted.
