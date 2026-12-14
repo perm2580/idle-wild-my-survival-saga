@@ -4,13 +4,24 @@ import { useGameStore } from '../stores/gameStore'
 
 const gameStore = useGameStore()
 
-// 只保留会自动变化的物资：食物 / 水 / 体力 / 健康
-// （其余物资均为采集、制作、探索等主动动作才变化，不在速率卡片显示）
-const items = [
+// 每小时自动变化的物资（基础消耗/恢复，始终显示）
+const hourlyItems = [
   { key: 'food', name: '食物', icon: '🍖' },
   { key: 'water', name: '水', icon: '💧' },
   { key: 'energy', name: '体力', icon: '⚡' },
   { key: 'health', name: '健康', icon: '❤️' },
+]
+
+// 建筑每天自动产出的物资（仅有对应产出建筑时显示，无数据自动隐藏，升级解锁后自动出现）
+const dailyItems = [
+  { key: 'wood', name: '木材', icon: '🪵' },
+  { key: 'stone', name: '石头', icon: '🪨' },
+  { key: 'metal', name: '金属', icon: '🔩' },
+  { key: 'herb', name: '草药', icon: '🌿' },
+  { key: 'medicine', name: '药品', icon: '💊' },
+  { key: 'tools', name: '工具', icon: '🔧' },
+  { key: 'parts', name: '零件', icon: '⚙️' },
+  { key: 'fuel', name: '燃料', icon: '🛢️' },
 ]
 
 // 当前休息模式
@@ -98,13 +109,44 @@ const hourlyRates = computed(() => {
   }
 })
 
-// 速率文本：统一每小时，整数，带正负号
-const rateText = (key) => {
-  const v = Math.round(hourlyRates.value[key] ?? 0)
-  return (v > 0 ? '+' : '') + v + '/h'
+// 建筑每天自动产出速率（与 GameInterface.applyBuildingEffectsDay 结算公式一致）
+// 木/石/金属/草药受季节生产系数影响；药品/工具/零件/燃料固定值
+const dailyRates = computed(() => {
+  const result = {}
+  for (const b of gameStore.buildings || []) {
+    if (!b.effects) continue
+    const e = b.effects
+    if (e.woodPerDay) result.wood = (result.wood || 0) + Math.ceil(e.woodPerDay * seasonProd.value)
+    if (e.stonePerDay) result.stone = (result.stone || 0) + Math.ceil(e.stonePerDay * seasonProd.value)
+    if (e.metalPerDay) result.metal = (result.metal || 0) + Math.ceil(e.metalPerDay * seasonProd.value)
+    if (e.herbPerDay) result.herb = (result.herb || 0) + Math.ceil(e.herbPerDay * seasonProd.value)
+    if (e.medicinePerDay) result.medicine = (result.medicine || 0) + e.medicinePerDay
+    if (e.toolsPerDay) result.tools = (result.tools || 0) + e.toolsPerDay
+    if (e.partsPerDay) result.parts = (result.parts || 0) + e.partsPerDay
+    if (e.fuelPerDay) result.fuel = (result.fuel || 0) + e.fuelPerDay
+  }
+  return result
+})
+
+// 显示的物资：基础 4 项始终显示；建筑产出物资只在有产出数据时显示（升级后自动出现）
+const visibleItems = computed(() => {
+  const base = hourlyItems.map(it => ({ ...it, period: 'h' }))
+  const extra = dailyItems
+    .filter(it => (dailyRates.value[it.key] || 0) > 0)
+    .map(it => ({ ...it, period: 'day' }))
+  return [...base, ...extra]
+})
+
+// 速率文本：每小时项 /h，每日产出项 /天，整数带正负号
+const rateOf = (it) => it.period === 'day'
+  ? (dailyRates.value[it.key] ?? 0)
+  : (hourlyRates.value[it.key] ?? 0)
+const rateTextFor = (it) => {
+  const v = Math.round(rateOf(it))
+  return (v > 0 ? '+' : '') + v + (it.period === 'day' ? '/天' : '/h')
 }
-const rateClass = (key) => {
-  const v = hourlyRates.value[key] ?? 0
+const rateClassFor = (it) => {
+  const v = rateOf(it)
   if (Math.abs(v) < 0.5) return 'flat'
   return v > 0 ? 'up' : 'down'
 }
@@ -114,16 +156,16 @@ const logs = computed(() => gameStore.eventLog || [])
 
 <template>
   <div class="log-panel">
-    <!-- 速率卡片：仅自动变化物资，按小时显示，随当前状态实时变化 -->
+    <!-- 速率卡片：自动变化物资随当前状态实时变化；建筑产出物资有数据才显示 -->
     <div class="rate-card">
       <div class="rate-head">
         <span>📊 物资变化速率</span>
-        <span class="rate-hint">每小时 · 实时</span>
+        <span class="rate-hint">实时 · 自动变化</span>
       </div>
       <div class="rate-grid">
-        <div class="rate-item" v-for="it in items" :key="it.key">
+        <div class="rate-item" v-for="it in visibleItems" :key="it.key">
           <span class="ri">{{ it.icon }}</span>
-          <span class="rn">{{ it.name }} <span class="rv" :class="rateClass(it.key)">{{ rateText(it.key) }}</span></span>
+          <span class="rn">{{ it.name }} <span class="rv" :class="rateClassFor(it)">{{ rateTextFor(it) }}</span></span>
         </div>
       </div>
     </div>
