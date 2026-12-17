@@ -1,9 +1,12 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, reactive, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { useGameStore } from '../stores/gameStore'
 import { recipes } from '../plugins/recipes'
 
 const gameStore = useGameStore()
+
+// 浮窗宽度：载入时按 UA 判定一次，尺寸自适应屏幕，不随窗口缩放变化
+const isNarrow = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(navigator.userAgent)
 
 // 活动更新定时器
 const activityTimerId = ref(null)
@@ -500,6 +503,53 @@ const toggleLayoutMode = () => {
   // 立即持久化，刷新后保留
   gameStore.saveGame()
 }
+
+// ===== 制作卡「加成」截断详情浮窗（仅制作 tab，采集不启用）=====
+const detailRecipe = ref(null)
+const detailVisible = ref(false)
+// 记录每个配方加成文字是否被截断：{ [recipeId]: boolean }
+const bonusOverflow = reactive({})
+const bonusRefs = {}
+
+// 统一测量：scrollWidth > clientWidth 即被 ellipsis 截断
+const measureBonusOverflow = () => {
+  nextTick(() => {
+    for (const [id, el] of Object.entries(bonusRefs)) {
+      if (el && el.scrollWidth > el.clientWidth + 1) bonusOverflow[id] = true
+      else bonusOverflow[id] = false
+    }
+  })
+}
+
+// 收集加成 span 的 DOM 引用
+const setBonusRef = (id) => (el) => {
+  if (el) bonusRefs[id] = el
+  else delete bonusRefs[id]
+}
+
+// 打开详情浮窗（仅被截断的加成可点）
+const openBonusDetail = (recipe) => {
+  if (!bonusOverflow[recipe.id]) return
+  detailRecipe.value = recipe
+  detailVisible.value = true
+}
+
+// 加成完整文本（按当前技能效果实时计算）
+const detailBonusText = computed(() => {
+  if (!detailRecipe.value) return ''
+  return getSkillEffectText(detailRecipe.value)
+})
+
+// 在技能效果变化时重新测量（技能升级会改变加成文案长度）
+watch(
+  () => JSON.stringify(gameStore.skillTreeEffects),
+  () => measureBonusOverflow()
+)
+
+// 首次渲染后测量
+onMounted(() => {
+  measureBonusOverflow()
+})
 </script>
 <template>
   <el-scrollbar class="activity-panel">
@@ -565,7 +615,7 @@ const toggleLayoutMode = () => {
           {{ gameStore.settings.activityLayoutMode === 'compact' ? '切换宽松模式' : '切换紧凑模式' }}
         </el-button>
       </h4>
-      <el-tabs v-model="activityTabs">
+      <el-tabs v-model="activityTabs" @tab-change="measureBonusOverflow">
         <el-tab-pane label="采集" name="gathering">
           <div class="activity-list" :class="`layout-${gameStore.settings.activityLayoutMode}`">
             <div v-for="recipe in gatheringActivities" :key="recipe.id"
@@ -608,7 +658,10 @@ const toggleLayoutMode = () => {
                 <div class="activity-requirements">需求: {{ getSkillRequirementText(recipe.skillRequired) }}</div>
                 <div class="activity-output-row">
                   <span class="activity-outputs">产出: {{ getOutputText(recipe.outputs) }}</span>
-                  <span class="activity-requirements" v-if="getSkillEffectText(recipe) !== '无加成效果'">
+                  <span :ref="setBonusRef(recipe.id)" class="activity-requirements bonus-text"
+                        :class="{ 'bonus-clickable': bonusOverflow[recipe.id] }"
+                        v-if="getSkillEffectText(recipe) !== '无加成效果'"
+                        @click="openBonusDetail(recipe)">
                     加成: {{ getSkillEffectText(recipe) }}
                   </span>
                   <div class="activity-actions">
@@ -624,6 +677,27 @@ const toggleLayoutMode = () => {
         </el-tab-pane>
       </el-tabs>
     </div>
+
+    <!-- 加成详情浮窗：上下居中、宽度自适应屏幕、两端贴边时文字留边距 -->
+    <el-dialog v-model="detailVisible" align-center append-to-body
+      :width="isNarrow ? '94%' : '560px'" class="bonus-detail-dialog"
+      title="加成详情">
+      <div class="bonus-detail-body" v-if="detailRecipe">
+        <div class="bonus-detail-name">{{ detailRecipe.name }}</div>
+        <div class="bonus-detail-line">
+          <span class="bonus-detail-label">技能需求：</span>
+          <span>{{ getSkillRequirementText(detailRecipe.skillRequired) }}</span>
+        </div>
+        <div class="bonus-detail-line">
+          <span class="bonus-detail-label">全部加成：</span>
+          <span>{{ detailBonusText }}</span>
+        </div>
+        <div class="bonus-detail-line">
+          <span class="bonus-detail-label">耗时：</span>
+          <span>{{ getActivityDuration(getSkillEffect(detailRecipe)) }}</span>
+        </div>
+      </div>
+    </el-dialog>
   </el-scrollbar>
 </template>
 
@@ -835,5 +909,37 @@ const toggleLayoutMode = () => {
   .available-activities {
     overflow-y: visible;
   }
+}
+
+/* ===== 加成截断可点提示 & 详情浮窗 ===== */
+.bonus-text.bonus-clickable {
+  cursor: pointer;
+  text-decoration: underline dashed;
+  text-underline-offset: 2px;
+}
+
+.bonus-detail-dialog :deep(.el-dialog__body) {
+  padding: 12px 18px 18px;
+}
+.bonus-detail-body {
+  line-height: 1.8;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  /* 两端贴边时，文字两侧留边距 */
+  padding: 0 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bonus-detail-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  margin-bottom: 8px;
+}
+.bonus-detail-line {
+  margin-bottom: 4px;
+}
+.bonus-detail-label {
+  color: var(--el-text-color-secondary);
 }
 </style>

@@ -301,7 +301,7 @@ const minutesOfLimit = (quest) => quest.timeLimit * 60
 // 检查时间是否快要用完（按游戏时间）
 const isTimeRunningOut = (quest) => {
   if (!quest.timeLimit || !quest.acceptedAt) return false
-  const now = gameStore.gameMinuteNow()
+  const now = gameStore.questNow()
   const end = quest.acceptedAt + minutesOfLimit(quest)
   const remaining = end - now
   // 剩余不足总时限的 20% 时提醒
@@ -311,7 +311,7 @@ const isTimeRunningOut = (quest) => {
 // 格式化剩余时间（按游戏时间）
 const formatRemainingTime = (quest) => {
   if (!quest.timeLimit || !quest.acceptedAt) return '无限制'
-  const now = gameStore.gameMinuteNow()
+  const now = gameStore.questNow()
   const end = quest.acceptedAt + minutesOfLimit(quest)
   const remaining = end - now
   if (remaining <= 0) return '已超时'
@@ -336,7 +336,7 @@ const acceptQuest = (quest) => {
   // 复制任务并添加接受时间
   const acceptedQuest = {
     ...quest,
-    acceptedAt: gameStore.gameMinuteNow()
+    acceptedAt: gameStore.questNow()
   }
   // 检查任务是否已经在进行中
   if (gameStore.activeQuests.some(q => q.id === quest.id)) {
@@ -362,7 +362,7 @@ const completeQuest = (quest) => {
   // 添加完成时间
   const newCompletedQuest = {
     ...quest,
-    completedAt: gameStore.gameMinuteNow()
+    completedAt: gameStore.questNow()
   }
   // 查找任务在进行中列表的索引
   const questIndex = gameStore.activeQuests.findIndex(q => q.id === newCompletedQuest.id)

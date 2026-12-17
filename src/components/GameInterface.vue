@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useGameStore } from '../stores/gameStore'
 import ResourcePanel from './ResourcePanel.vue'
 import BuildingPanel from './BuildingPanel.vue'
@@ -41,6 +41,10 @@ const isMobile = ref(isMobileUA())
 const setLayoutMode = (mobile) => {
   isMobile.value = mobile
 }
+
+// 日志/设置/成就页信息已自包含，隐藏常驻全局事件日志卡片，避免重复与遮挡
+const HIDE_EVENT_LOG_TABS = ['log', 'settings', 'achievements']
+const showGlobalEventLog = computed(() => !HIDE_EVENT_LOG_TABS.includes(centerPanelTab.value))
 
 // 打开存档抽屉（竖屏顶栏、横屏控制栏共用）
 const openSaveDrawer = () => saveManagerRef.value?.openDrawer?.()
@@ -643,13 +647,39 @@ const togglePause = () => {
 	}
 }
 
-// 跟随浏览器/系统主题（不再提供手动夜间模式按钮）
+// 主题：默认跟随系统，手动切换后锁定（themeManual），可在设置页恢复跟随系统
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
-const applyColorScheme = (dark) => {
+const applyDarkMode = (dark) => {
 	gameStore.settings.darkMode = dark
 	document.documentElement.classList.toggle('dark', dark)
 }
-const onColorSchemeChange = (event) => applyColorScheme(event.matches)
+const onColorSchemeChange = (event) => {
+	// 用户手动锁定主题后不再跟随系统变化
+	if (gameStore.settings.themeManual) return
+	applyDarkMode(event.matches)
+}
+// mode: 'system' | 'light' | 'dark'
+const setTheme = (mode) => {
+	if (mode === 'system') {
+		gameStore.settings.themeManual = false
+		applyDarkMode(colorScheme.matches)
+	} else {
+		gameStore.settings.themeManual = true
+		applyDarkMode(mode === 'dark')
+	}
+	gameStore.saveGame()
+}
+// 标题栏一键切换日/夜
+const toggleTheme = () => {
+	const nextDark = !gameStore.settings.darkMode
+	setTheme(nextDark ? 'dark' : 'light')
+}
+const themeIcon = computed(() => gameStore.settings.darkMode ? '☀️' : '🌙')
+
+// 读档会异步改写 darkMode，watch 保证 DOM 主题类始终与 store 同步
+watch(() => gameStore.settings.darkMode, (dark) => {
+	document.documentElement.classList.toggle('dark', !!dark)
+})
 
 // 页面卸载前尽量把待写入的自动存档刷到服务端
 const handleBeforeUnload = () => {
@@ -658,7 +688,9 @@ const handleBeforeUnload = () => {
 
 // 组件挂载时
 onMounted(() => {
-	applyColorScheme(colorScheme.matches)
+	// 手动锁定主题时沿用存档值；否则跟随系统
+	if (gameStore.settings.themeManual) applyDarkMode(!!gameStore.settings.darkMode)
+	else applyDarkMode(colorScheme.matches)
 	colorScheme.addEventListener('change', onColorSchemeChange)
 	initGame()
 	// 加载存档后校验休息状态（睡眠到6点、小鼾满1小时自动醒）
@@ -681,7 +713,7 @@ onUnmounted(() => {
 		<template v-if="isMobile">
 			<MobileStickyBar @save="openSaveDrawer" @layout="setLayoutMode" />
 			<div class="mobile-scroll">
-				<div class="panel mob-event-log" v-if="centerPanelTab !== 'log'">
+				<div class="panel mob-event-log" v-if="showGlobalEventLog">
 					<div class="panel-head">📜 事件日志</div>
 					<EventLog />
 				</div>
@@ -719,17 +751,50 @@ onUnmounted(() => {
 				</div>
 				<div class="panel mob-tab-panel" v-else-if="centerPanelTab === 'settings'">
 					<div class="panel-head">⚙️ 设置</div>
-					<div style="padding:12px;font-size:13px;color:var(--el-text-color-regular);line-height:1.8">
-						<div>💾 当前档位：{{ gameStore.currentSlot }} （点击顶部「存档」按钮管理）</div>
-						<div style="margin-top:4px;display:flex;align-items:center;gap:6px">
-							<span>🎮 时间流速：</span>
-							<el-select :model-value="gameStore.gameTime.timeScale" size="small" style="width:120px" @change="setTimeScale">
-								<el-option v-for="n in mobileSpeedOptions" :key="n" :label="`×${n} 倍速`" :value="n" />
-							</el-select>
-						</div>
-						<div style="margin-top:10px">
-							<el-button size="small" @click="restartGame" type="warning">🗑️ 重开当前对局</el-button>
-						</div>
+					<div class="settings-modules">
+						<section class="settings-module">
+							<div class="settings-module-title">💾 存档管理</div>
+							<div class="settings-module-body">
+								<div class="settings-row">当前档位：<strong>{{ gameStore.currentSlot }}</strong></div>
+								<div class="settings-row">
+									<el-button size="small" type="primary" @click="openSaveDrawer">📂 存档 / 读档</el-button>
+									<el-button size="small" type="warning" @click="restartGame">🗑️ 重开当前对局</el-button>
+								</div>
+							</div>
+						</section>
+						<section class="settings-module">
+							<div class="settings-module-title">🎨 显示主题</div>
+							<div class="settings-module-body">
+								<div class="settings-row">
+									<el-radio-group :model-value="gameStore.settings.themeManual ? (gameStore.settings.darkMode ? 'dark' : 'light') : 'system'" size="small" @change="setTheme">
+										<el-radio-button value="system">跟随系统</el-radio-button>
+										<el-radio-button value="light">☀️ 日间</el-radio-button>
+										<el-radio-button value="dark">🌙 夜间</el-radio-button>
+									</el-radio-group>
+								</div>
+							</div>
+						</section>
+						<section class="settings-module">
+							<div class="settings-module-title">🎮 时间流速</div>
+							<div class="settings-module-body">
+								<div class="settings-row">
+									<span>时钟 / 生存消耗速度：</span>
+									<el-select :model-value="gameStore.gameTime.timeScale" size="small" style="width:130px" @change="setTimeScale">
+										<el-option v-for="n in mobileSpeedOptions" :key="n" :label="`×${n} 倍速`" :value="n" />
+									</el-select>
+								</div>
+								<div class="settings-hint">仅影响时钟、生存消耗与天气事件；主动操作倍速请在修改器中调整。</div>
+							</div>
+						</section>
+						<section class="settings-module">
+							<div class="settings-module-title">📱 界面布局</div>
+							<div class="settings-module-body">
+								<div class="settings-row">
+									<el-button size="small" @click="setLayoutMode(!isMobile)">{{ isMobile ? '切换为 PC 三栏布局' : '切换为竖屏布局' }}</el-button>
+									<span class="settings-hint">下次刷新按浏览器类型自动识别</span>
+								</div>
+							</div>
+						</section>
 					</div>
 				</div>
 				<div class="panel mob-tab-panel" v-else-if="centerPanelTab === 'log'">
@@ -748,9 +813,9 @@ onUnmounted(() => {
 			<!-- 控制栏传送到标题栏右侧 -->
 			<Teleport to="#app-header-actions">
 				<div class="header-controls">
-					<button class="header-icon-btn" title="存档" aria-label="存档" @click="openSaveDrawer">💾</button>
 					<button class="header-icon-btn" title="删除数据" aria-label="删除数据" :disabled="gameState !== 'playing'" @click="restartGame">🗑️</button>
 					<button class="header-icon-btn" :title="gameState === 'playing' ? '暂停游戏' : '继续游戏'" :aria-label="gameState === 'playing' ? '暂停游戏' : '继续游戏'" @click="togglePause">{{ gameState === 'playing' ? '⏸️' : '▶️' }}</button>
+					<button class="header-icon-btn" :title="gameStore.settings.darkMode ? '切换到日间主题' : '切换到夜间主题'" :aria-label="gameStore.settings.darkMode ? '切换到日间主题' : '切换到夜间主题'" @click="toggleTheme">{{ themeIcon }}</button>
 					<button class="header-icon-btn" title="切换到竖屏" aria-label="切换到竖屏" @click="setLayoutMode(true)">📱</button>
 				</div>
 			</Teleport>
@@ -771,17 +836,54 @@ onUnmounted(() => {
 						<el-tab-pane label="成就" name="achievements"><AchievementSystem /></el-tab-pane>
 						<el-tab-pane label="日志" name="log"><LogPanel /></el-tab-pane>
 						<el-tab-pane label="设置" name="settings">
-							<div style="padding:12px;font-size:13px;color:var(--el-text-color-regular);line-height:1.8">
-								<div>💾 当前档位：{{ gameStore.currentSlot }} （点击顶部「存档」按钮管理）</div>
-								<div style="margin-top:4px;display:flex;align-items:center;gap:6px">
-									<span>🎮 时间流速：</span>
-									<el-select :model-value="gameStore.gameTime.timeScale" size="small" style="width:120px" @change="setTimeScale">
-										<el-option v-for="n in mobileSpeedOptions" :key="n" :label="`×${n} 倍速`" :value="n" />
-									</el-select>
-								</div>
-								<div style="margin-top:10px">
-									<el-button size="small" @click="restartGame" type="warning">🗑️ 重开当前对局</el-button>
-								</div>
+							<div class="settings-modules">
+								<!-- 存档模块 -->
+								<section class="settings-module">
+									<div class="settings-module-title">💾 存档管理</div>
+									<div class="settings-module-body">
+										<div class="settings-row">当前档位：<strong>{{ gameStore.currentSlot }}</strong></div>
+										<div class="settings-row">
+											<el-button size="small" type="primary" @click="openSaveDrawer">📂 存档 / 读档</el-button>
+											<el-button size="small" type="warning" @click="restartGame">🗑️ 重开当前对局</el-button>
+										</div>
+									</div>
+								</section>
+								<!-- 主题模块 -->
+								<section class="settings-module">
+									<div class="settings-module-title">🎨 显示主题</div>
+									<div class="settings-module-body">
+										<div class="settings-row">
+											<el-radio-group :model-value="gameStore.settings.themeManual ? (gameStore.settings.darkMode ? 'dark' : 'light') : 'system'" size="small" @change="setTheme">
+												<el-radio-button value="system">跟随系统</el-radio-button>
+												<el-radio-button value="light">☀️ 日间</el-radio-button>
+												<el-radio-button value="dark">🌙 夜间</el-radio-button>
+											</el-radio-group>
+										</div>
+									</div>
+								</section>
+								<!-- 时间流速模块 -->
+								<section class="settings-module">
+									<div class="settings-module-title">🎮 时间流速</div>
+									<div class="settings-module-body">
+										<div class="settings-row">
+											<span>时钟 / 生存消耗速度：</span>
+											<el-select :model-value="gameStore.gameTime.timeScale" size="small" style="width:130px" @change="setTimeScale">
+												<el-option v-for="n in mobileSpeedOptions" :key="n" :label="`×${n} 倍速`" :value="n" />
+											</el-select>
+										</div>
+										<div class="settings-hint">仅影响时钟、生存消耗与天气事件；主动操作倍速请在修改器中调整。</div>
+									</div>
+								</section>
+								<!-- 布局模块 -->
+								<section class="settings-module">
+									<div class="settings-module-title">📱 界面布局</div>
+									<div class="settings-module-body">
+										<div class="settings-row">
+											<el-button size="small" @click="setLayoutMode(!isMobile)">{{ isMobile ? '切换为 PC 三栏布局' : '切换为竖屏布局' }}</el-button>
+											<span class="settings-hint">下次刷新按浏览器类型自动识别</span>
+										</div>
+									</div>
+								</section>
 							</div>
 						</el-tab-pane>
 					</el-tabs>
@@ -790,7 +892,7 @@ onUnmounted(() => {
 					<TimeControl />
 					<WeatherSystem />
 					<RandomEventSystem />
-					<EventLog v-if="centerPanelTab !== 'log'" />
+					<EventLog v-if="showGlobalEventLog" />
 				</div>
 			</div>
 			<ModifierPanel />
@@ -918,6 +1020,44 @@ onUnmounted(() => {
 }
 .game-container.mobile-layout .mob-event-log { margin-top: 6px; }
 .game-container.mobile-layout .mob-tab-panel { margin-bottom: 8px; }
+
+/* ===== 设置页模块化卡片 ===== */
+.settings-modules {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px;
+}
+.settings-module {
+	background: var(--el-bg-color);
+	border: 1px solid var(--el-border-color-lighter);
+	border-radius: 6px;
+	overflow: hidden;
+}
+.settings-module-title {
+	padding: 8px 12px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--el-text-color-primary);
+	background: var(--el-fill-color-light);
+	border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.settings-module-body {
+	padding: 10px 12px;
+	font-size: 13px;
+	color: var(--el-text-color-regular);
+	line-height: 1.7;
+}
+.settings-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.settings-hint {
+	font-size: 12px;
+	color: var(--el-text-color-secondary);
+}
 
 /* 技能分支切换按钮：禁止标签换行（「研究」等两字标签不再折行） */
 :deep(.skill-branches) {

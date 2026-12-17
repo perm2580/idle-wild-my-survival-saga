@@ -190,9 +190,13 @@ export const useGameStore = defineStore('game', {
     settings: {
       autoSave: true,
       darkMode: false,
+      themeManual: false, // 用户手动锁定主题，开启后不跟随系统
       soundEnabled: true,
       notificationsEnabled: true,
       activityLayoutMode: 'compact', // 'compact' | 'relaxed' 活动卡片紧凑/宽松模式
+      lockQuestTime: false, // 修改器：锁定任务计时（暂停任务倒计时）
+      questFrozenMinute: 0, // 锁定瞬间的任务时钟分钟
+      questLockOffset: 0, // 累计冻结的游戏分钟，用于解锁后从冻结值继续
     },
     // 事件日志
     eventLog: [],
@@ -289,6 +293,20 @@ export const useGameStore = defineStore('game', {
     // 当前绝对游戏分钟（用于小鼾计时）
     gameMinuteNow() {
       return this.gameTime.day * 1440 + this.gameTime.hour * 60 + this.gameTime.minute
+    },
+    // 任务计时专用时钟：锁定时冻结在当前基准，解锁后从冻结值继续
+    questNow() {
+      if (this.settings.lockQuestTime) return this.settings.questFrozenMinute
+      return this.gameMinuteNow() - (this.settings.questLockOffset || 0)
+    },
+    // 切换任务计时锁定；开启时记录冻结基准，关闭时累计冻结时长以免倒计时跳变
+    setQuestTimeLocked(locked) {
+      if (locked && !this.settings.lockQuestTime) {
+        this.settings.questFrozenMinute = this.questNow()
+      } else if (!locked && this.settings.lockQuestTime) {
+        this.settings.questLockOffset = Math.max(0, this.gameMinuteNow() - this.settings.questFrozenMinute)
+      }
+      this.settings.lockQuestTime = !!locked
     },
     // 开始休息：mode = 'sleep'（夜间+庇护所，睡眠）| 'nap'（小鼾，随时可）
     startRest(mode) {
@@ -509,8 +527,13 @@ export const useGameStore = defineStore('game', {
       if (this.napEndAt === undefined || this.napEndAt === null) this.napEndAt = 0
       if (this.restEnergyGained === undefined || this.restEnergyGained === null) this.restEnergyGained = 0
       if (this.restHealthGained === undefined || this.restHealthGained === null) this.restHealthGained = 0
+      // 兼容旧存档：补齐任务计时锁定字段
+      if (this.settings.lockQuestTime === undefined) this.settings.lockQuestTime = false
+      if (this.settings.questFrozenMinute === undefined) this.settings.questFrozenMinute = 0
+      if (this.settings.questLockOffset === undefined) this.settings.questLockOffset = 0
+      if (this.settings.themeManual === undefined) this.settings.themeManual = false
       // 兼容旧存档：任务时间原为真实时间戳（>1e12），迁移为游戏绝对分钟，避免误判超时
-      const nowMin = this.gameMinuteNow()
+      const nowMin = this.questNow()
       for (const q of (this.activeQuests || [])) {
         if (typeof q.acceptedAt === 'number' && q.acceptedAt > 1e12) q.acceptedAt = nowMin
       }

@@ -13,8 +13,8 @@ const tabs = [
   { key: 'quests',       icon: '🎯', label: '任务' },
   { key: 'skilltree',    icon: '📖', label: '技能' },
   { key: 'achievements', icon: '🏆', label: '成就' },
-  { key: 'settings',     icon: '⚙️', label: '设置' },
   { key: 'log',          icon: '📜', label: '日志' },
+  { key: 'settings',     icon: '⚙️', label: '设置' },
 ]
 
 const barRef = ref(null)

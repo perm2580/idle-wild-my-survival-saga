@@ -141,8 +141,8 @@ body {
 /* 标题栏控制按钮：PC 与手机共用同一套“磨砂圆形图标”样式，风格完全一致。
    放在全局块中（节点位于 Vue 树外），保证两端渲染一致。 */
 #app-header-actions .header-icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -176,9 +176,9 @@ body {
   }
   /* 手机端按钮略小，避免挤压标题 */
   #app-header-actions .header-icon-btn {
-    width: 30px;
-    height: 30px;
-    font-size: 17px;
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
   }
 }
 
@@ -231,6 +231,9 @@ body {
 }
 
 .about-button {
+  /* 左右内边距调低，让按钮更紧凑 */
+  padding-left: 6px;
+  padding-right: 6px;
   --el-button-bg-color: transparent;
   --el-button-text-color: var(--el-color-white);
   --el-button-border-color: rgba(255, 255, 255, 0.6);

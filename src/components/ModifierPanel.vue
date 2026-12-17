@@ -121,6 +121,13 @@ const toggleDraftTimeScaleGlobal = () => {
 	if (gameTime.timeScaleGlobal) gameTime.activitySpeed = gameTime.timeScale
 }
 
+// 锁定任务时间：即时生效并存档（控制开关，不走草稿）
+const onQuestLockChange = (val) => {
+	gameStore.setQuestTimeLocked(val)
+	gameStore.saveGame()
+	ElMessage.success(val ? '任务计时已锁定，倒计时暂停' : '任务计时已恢复')
+}
+
 // 应用修改：把草稿写回游戏并存档
 const applyAndSave = () => {
 	const d = draft.value
@@ -297,9 +304,20 @@ const applyAndSave = () => {
 								<el-option label="已暂停" value="paused" />
 							</el-select>
 						</el-form-item>
+						<el-form-item label="锁定任务时间">
+							<div class="quest-lock-row">
+								<el-switch
+									:model-value="gameStore.settings.lockQuestTime"
+									@update:model-value="onQuestLockChange"
+									active-text="锁定"
+									inactive-text="正常"
+								/>
+								<span class="quest-lock-hint">开启后所有任务倒计时暂停，关闭后从暂停处继续</span>
+							</div>
+						</el-form-item>
 					</el-form>
 					<div class="modifier-tip">
-						「主动操作」加速采集/收集、建造、研究、探索、技能学习等由你主动发起的操作；「时间流速」按原模式加速时钟、生存消耗、天气与随机事件等。点击右侧的联动按钮（链条图标，变蓝即已联动）可把该倍速应用到全局，另一项会自动同步。已在进行的操作不会中途变速。
+						「主动操作」加速采集/收集、建造、研究、探索、技能学习等由你主动发起的操作；「时间流速」按原模式加速时钟、生存消耗、天气与随机事件等。点击右侧的联动按钮（链条图标，变蓝即已联动）可把该倍速应用到全局，另一项会自动同步。已在进行的操作不会中途变速。「锁定任务时间」即时生效并存档，无需点应用修改。
 					</div>
 				</el-tab-pane>
 			</el-tabs>
@@ -454,5 +472,19 @@ const applyAndSave = () => {
 	.scroll-area {
 		max-height: 46vh;
 	}
+}
+</style>
+
+<style scoped>
+.quest-lock-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.quest-lock-hint {
+	color: var(--el-text-color-secondary);
+	font-size: 12px;
+	line-height: 1.4;
 }
 </style>
