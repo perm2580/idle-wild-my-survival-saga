@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useGameStore } from '../stores/gameStore'
 import { eventLibrary, eventTypes } from '../plugins/eventLibrary'
 import { ElMessageBox } from 'element-plus'
@@ -92,15 +92,24 @@ watch(() => gameStore.gameTime.day, (newDay, oldDay) => {
   if (newDay > oldDay) triggerRandomEvent()
 })
 
+// 保存原始方法，供卸载时还原，避免布局切换反复包装导致链式调用
+let originalTriggerRandomEvent = null
 onMounted(() => {
   // 保存原始方法
-  const originalTriggerRandomEvent = gameStore.triggerRandomEvent
+  originalTriggerRandomEvent = gameStore.triggerRandomEvent
   // 重写方法
   gameStore.triggerRandomEvent = () => {
     // 调用原始方法
     originalTriggerRandomEvent.call(gameStore)
     // 调用组件的事件触发逻辑
     triggerRandomEvent()
+  }
+})
+onUnmounted(() => {
+  // 还原原始方法，保证竖屏/PC 切换后全局只有一个包装层
+  if (originalTriggerRandomEvent) {
+    gameStore.triggerRandomEvent = originalTriggerRandomEvent
+    originalTriggerRandomEvent = null
   }
 })
 </script>

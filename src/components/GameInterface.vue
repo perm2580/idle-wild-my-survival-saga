@@ -52,6 +52,45 @@ const openSaveDrawer = () => saveManagerRef.value?.openDrawer?.()
 // 竖屏设置页可选的时间流速档位
 const mobileSpeedOptions = [1, 2, 5, 10, 20]
 
+// 获取指南（主动操作 → 物资途径），静态整理，两端设置页共用一个浮窗
+const helpVisible = ref(false)
+const helpDialogWidth = computed(() => isMobile.value ? '92vw' : '640px')
+const guideGroups = [
+  {
+    title: '🔨 采集（活动页 · 采集）',
+    items: [
+      '🍖 食物、💧 水、🪵 木材、🪨 石头、🌿 草药、🔩 金属：通过对应的采集活动直接获得',
+      '🌿 稀有草药：采集草药时有几率额外获得（受采集技能影响）',
+    ],
+  },
+  {
+    title: '🛠️ 制作（活动页 · 制作）',
+    items: [
+      '🔧 工具、💊 药品、🛢️ 燃料：由基础制作配方获得',
+      '⚙️ 零件 → 🔩 高级零件 → 📱 电子元件：逐级制作，需先研究对应科技（冶金 / 高级工具）',
+    ],
+  },
+  {
+    title: '🗺️ 探索（探索页，按生存/战斗等级解锁区域）',
+    items: [
+      '🌲 森林：木材、草药、食物',
+      '⛰️ 丘陵：石头、金属',
+      '🏚️ 废墟：金属、零件、💾 科技碎片、🏺 古代遗物',
+      '🕳️ 洞穴：石头、金属、💎 水晶',
+      '🏜️ 荒漠：金属、零件、科技碎片、古代遗物',
+    ],
+  },
+  {
+    title: '🛒 交易（交易页，商人定期出现）',
+    items: [
+      '🧙 流浪商人：稀有草药、高级零件、古代遗物',
+      '👨‍🌾 定居点商人：大量食物 / 水、药品',
+      '🧚 精灵：科技碎片、水晶',
+    ],
+  },
+]
+const guideAutoTip = '💡 提示：食物、水、木材、石头、金属、草药、药品、工具、零件、燃料在建造对应建筑后也会每日自动产出，可在「日志」页的物资变化速率卡片中查看。'
+
 // 时间流速只影响时钟/生存消耗等，不改动主动操作倍速
 const setTimeScale = (value) => {
 	gameStore.gameTime.timeScale = value
@@ -712,6 +751,8 @@ onUnmounted(() => {
 		<!-- ========== 移动端（v6 设计稿） ========== -->
 		<template v-if="isMobile">
 			<MobileStickyBar @save="openSaveDrawer" @layout="setLayoutMode" />
+			<!-- 竖屏也需挂载随机事件组件：跨天触发与事件弹窗都依赖它 -->
+			<RandomEventSystem />
 			<div class="mobile-scroll">
 				<div class="panel mob-event-log" v-if="showGlobalEventLog">
 					<div class="panel-head">📜 事件日志</div>
@@ -792,6 +833,15 @@ onUnmounted(() => {
 								<div class="settings-row">
 									<el-button size="small" @click="setLayoutMode(!isMobile)">{{ isMobile ? '切换为 PC 三栏布局' : '切换为竖屏布局' }}</el-button>
 									<span class="settings-hint">下次刷新按浏览器类型自动识别</span>
+								</div>
+							</div>
+						</section>
+						<section class="settings-module">
+							<div class="settings-module-title">❓ 帮助</div>
+							<div class="settings-module-body">
+								<div class="settings-row">
+									<el-button size="small" type="info" plain @click="helpVisible = true">📖 物资获取指南</el-button>
+									<span class="settings-hint">查看各物资的主动获取途径</span>
 								</div>
 							</div>
 						</section>
@@ -884,6 +934,16 @@ onUnmounted(() => {
 										</div>
 									</div>
 								</section>
+								<!-- 帮助模块 -->
+								<section class="settings-module">
+									<div class="settings-module-title">❓ 帮助</div>
+									<div class="settings-module-body">
+										<div class="settings-row">
+											<el-button size="small" type="info" plain @click="helpVisible = true">📖 物资获取指南</el-button>
+											<span class="settings-hint">查看各物资的主动获取途径</span>
+										</div>
+									</div>
+								</section>
 							</div>
 						</el-tab-pane>
 					</el-tabs>
@@ -909,6 +969,19 @@ onUnmounted(() => {
 				</template>
 			</el-dialog>
 		</template>
+		<!-- 物资获取指南浮窗：竖屏 / PC 共用 -->
+		<el-dialog v-model="helpVisible" title="📖 物资获取指南" :width="helpDialogWidth"
+			align-center append-to-body class="guide-dialog">
+			<div class="guide-body">
+				<section v-for="group in guideGroups" :key="group.title" class="guide-group">
+					<div class="guide-group-title">{{ group.title }}</div>
+					<ul class="guide-list">
+						<li v-for="(item, i) in group.items" :key="i">{{ item }}</li>
+					</ul>
+				</section>
+				<div class="guide-tip">{{ guideAutoTip }}</div>
+			</div>
+		</el-dialog>
 	</div>
 </template>
 
@@ -1076,5 +1149,51 @@ onUnmounted(() => {
 	word-break: keep-all;
 	padding: 8px 10px;
 	font-size: 13px;
+}
+
+/* ===== 物资获取指南浮窗 ===== */
+.guide-dialog :deep(.el-dialog__body) {
+	padding: 12px 18px 18px;
+}
+.guide-body {
+	max-height: 68vh;
+	overflow-y: auto;
+}
+.guide-group {
+	margin-bottom: 14px;
+}
+.guide-group:last-of-type {
+	margin-bottom: 10px;
+}
+.guide-group-title {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--el-color-primary);
+	padding-bottom: 6px;
+	margin-bottom: 6px;
+	border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.guide-list {
+	margin: 0;
+	padding-left: 18px;
+}
+.guide-list li {
+	font-size: 13px;
+	line-height: 1.7;
+	color: var(--el-text-color-regular);
+	margin-bottom: 4px;
+	word-break: break-word;
+	overflow-wrap: anywhere;
+}
+.guide-tip {
+	margin-top: 8px;
+	padding: 8px 10px;
+	font-size: 12px;
+	line-height: 1.6;
+	color: var(--el-text-color-secondary);
+	background: var(--el-fill-color-light);
+	border-radius: 6px;
+	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 </style>
