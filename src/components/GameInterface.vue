@@ -53,9 +53,19 @@ const setTimeScale = (value) => {
 	gameStore.gameTime.timeScale = value
 }
 
+// 休息到点检查节流：每累计 5 游戏分钟检查一次（按游戏分钟计，与倍速无关）
+// 小鼾满60分钟/睡眠到6点会及时醒；整点结算（hourlyUpdate）再做一次兜底检查
+const REST_CHECK_INTERVAL = 5
+let restCheckAcc = 0
+
 // 推进游戏时间
 const advanceTime = (minutes) => {
 	gameStore.gameTime.minute += minutes
+	restCheckAcc += minutes
+	if (restCheckAcc >= REST_CHECK_INTERVAL) {
+		restCheckAcc = 0
+		gameStore.autoEndRestIfNeeded()
+	}
 	// 处理时间进位
 	while (gameStore.gameTime.minute >= 60) {
 		gameStore.gameTime.minute -= 60
@@ -671,7 +681,7 @@ onUnmounted(() => {
 		<template v-if="isMobile">
 			<MobileStickyBar @save="openSaveDrawer" @layout="setLayoutMode" />
 			<div class="mobile-scroll">
-				<div class="panel mob-event-log">
+				<div class="panel mob-event-log" v-if="centerPanelTab !== 'log'">
 					<div class="panel-head">📜 事件日志</div>
 					<EventLog />
 				</div>
@@ -780,7 +790,7 @@ onUnmounted(() => {
 					<TimeControl />
 					<WeatherSystem />
 					<RandomEventSystem />
-					<EventLog />
+					<EventLog v-if="centerPanelTab !== 'log'" />
 				</div>
 			</div>
 			<ModifierPanel />

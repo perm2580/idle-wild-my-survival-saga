@@ -509,6 +509,14 @@ export const useGameStore = defineStore('game', {
       if (this.napEndAt === undefined || this.napEndAt === null) this.napEndAt = 0
       if (this.restEnergyGained === undefined || this.restEnergyGained === null) this.restEnergyGained = 0
       if (this.restHealthGained === undefined || this.restHealthGained === null) this.restHealthGained = 0
+      // 兼容旧存档：任务时间原为真实时间戳（>1e12），迁移为游戏绝对分钟，避免误判超时
+      const nowMin = this.gameMinuteNow()
+      for (const q of (this.activeQuests || [])) {
+        if (typeof q.acceptedAt === 'number' && q.acceptedAt > 1e12) q.acceptedAt = nowMin
+      }
+      for (const q of (this.completedQuests || [])) {
+        if (typeof q.completedAt === 'number' && q.completedAt > 1e12) q.completedAt = nowMin
+      }
       // 浮窗开关属于临时状态，读档时一律复位，避免存档里残留导致卡在 1 倍速
       this.gameTime.modifierOpen = false
       this.resetSkillEffects()

@@ -295,35 +295,40 @@ const canCompleteQuest = (quest) => {
   return true
 }
 
-// 检查时间是否快要用完
+// 任务时限使用游戏内绝对分钟（与倍速/暂停/存档一致），而非真实时间戳
+const minutesOfLimit = (quest) => quest.timeLimit * 60
+
+// 检查时间是否快要用完（按游戏时间）
 const isTimeRunningOut = (quest) => {
   if (!quest.timeLimit || !quest.acceptedAt) return false
-  const currentTime = gameStore.gameTime.timestamp
-  const endTime = quest.acceptedAt + (quest.timeLimit * 60 * 60 * 1000) // 转换为毫秒
-  const remainingTime = endTime - currentTime
-  // 如果剩余时间少于总时间的20%，则返回true
-  return remainingTime > 0 && remainingTime < (quest.timeLimit * 60 * 60 * 1000 * 0.2)
+  const now = gameStore.gameMinuteNow()
+  const end = quest.acceptedAt + minutesOfLimit(quest)
+  const remaining = end - now
+  // 剩余不足总时限的 20% 时提醒
+  return remaining > 0 && remaining < minutesOfLimit(quest) * 0.2
 }
 
-// 格式化剩余时间
+// 格式化剩余时间（按游戏时间）
 const formatRemainingTime = (quest) => {
   if (!quest.timeLimit || !quest.acceptedAt) return '无限制'
-  const currentTime = gameStore.gameTime.timestamp
-  const endTime = quest.acceptedAt + (quest.timeLimit * 60 * 60 * 1000) // 转换为毫秒
-  const remainingTime = endTime - currentTime
-  if (remainingTime <= 0) return '已超时'
-  // 转换为小时和分钟
-  const hours = Math.floor(remainingTime / (60 * 60 * 1000))
-  const minutes = Math.floor((remainingTime % (60 * 60 * 1000)) / (60 * 1000))
+  const now = gameStore.gameMinuteNow()
+  const end = quest.acceptedAt + minutesOfLimit(quest)
+  const remaining = end - now
+  if (remaining <= 0) return '已超时'
+  const hours = Math.floor(remaining / 60)
+  const minutes = Math.floor(remaining % 60)
   return `${hours}小时${minutes}分钟`
 }
 
-// 格式化完成时间
-const formatCompletionTime = (timestamp) => {
-  if (!timestamp) return '未知'
-  const date = new Date(timestamp)
-  const gameDay = Math.floor((timestamp - gameStore.gameTime.startTime) / (24 * 60 * 60 * 1000)) + 1
-  return `第${gameDay}天 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
+// 格式化完成时间（游戏绝对分钟 → 第N天 HH:MM）
+const formatCompletionTime = (gameMinute) => {
+  if (!gameMinute) return '未知'
+  if (gameMinute > 1e12) return '更早之前' // 兼容未迁移的旧真实时间戳
+  const day = Math.floor(gameMinute / 1440)
+  const withinDay = gameMinute % 1440
+  const hour = Math.floor(withinDay / 60)
+  const minute = withinDay % 60
+  return `第${day}天 ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`
 }
 
 // 接受任务
@@ -331,7 +336,7 @@ const acceptQuest = (quest) => {
   // 复制任务并添加接受时间
   const acceptedQuest = {
     ...quest,
-    acceptedAt: gameStore.gameTime.timestamp
+    acceptedAt: gameStore.gameMinuteNow()
   }
   // 检查任务是否已经在进行中
   if (gameStore.activeQuests.some(q => q.id === quest.id)) {
@@ -357,7 +362,7 @@ const completeQuest = (quest) => {
   // 添加完成时间
   const newCompletedQuest = {
     ...quest,
-    completedAt: gameStore.gameTime.timestamp
+    completedAt: gameStore.gameMinuteNow()
   }
   // 查找任务在进行中列表的索引
   const questIndex = gameStore.activeQuests.findIndex(q => q.id === newCompletedQuest.id)
